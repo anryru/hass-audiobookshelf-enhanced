@@ -1,5 +1,6 @@
 """Module containing the data update coordinator the Audiobookshelf integration."""
 
+import json
 import time
 from dataclasses import dataclass
 from datetime import timedelta
@@ -29,6 +30,9 @@ API_DATA_METHODS = [
     "count_open_sessions",
     "count_recent_sessions",
     "library_stats",
+    "books_list",
+    "authors_list",
+    "series_list",
 ]
 
 
@@ -156,6 +160,118 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
             response = await client._get(f"api/libraries/{library.id_}/stats")  # noqa: SLF001
             stats[library.id_] = LibraryStats.from_json(response)
         return stats
+
+    async def books_list(self) -> list[dict]:
+        """Fetch list of books with details from API."""
+        try:
+            libraries = await self.get_libraries()
+            client = await self.get_client()
+            books = []
+
+            for library in libraries:
+                # Get all books in the library
+                try:
+                    response = await client._get(f"api/libraries/{library.id_}/items")  # noqa: SLF001
+                    # Parse the response to extract book information
+                    library_books = json.loads(response).get('results', [])
+
+                    # Log first book structure for debugging (to avoid flooding logs)
+                    if library_books:
+                        _LOGGER.info(f"Sample book data structure: {library_books[0]}")
+                        sample_media = library_books[0].get('media', {})
+                        sample_metadata = sample_media.get('metadata', {})
+                        _LOGGER.info(f"Sample metadata: {sample_metadata}")
+
+                    for book in library_books:
+                        # Extract book details with correct ABS API structure
+                        media = book.get('media', {})
+                        metadata = media.get('metadata', {})
+
+                        # Extract authors from correct field
+                        author_str = metadata.get('authorName', 'Unknown')
+
+                        # Extract narrators from correct field
+                        narrator_str = metadata.get('narratorName', 'Unknown')
+
+                        # Extract series information from correct field
+                        series_name = metadata.get('seriesName', '')
+
+                        book_info = {
+                            "title": metadata.get('title', book.get('title', 'Unknown')),
+                            "author": author_str,
+                            "narrator": narrator_str,
+                            "cover_url": book.get('coverPath', '') if book.get('coverPath') else media.get('coverPath', ''),
+                            "series": series_name,
+                            "duration_minutes": round(media.get('duration', 0) / 60) if media.get('duration') else 0,
+                            "progress_minutes": 0  # Will need to fetch user progress separately
+                        }
+
+                        # Get user progress for this book if available
+                        book_id = book.get('id')
+                        if book_id:
+                            try:
+                                progress_response = await client._get(f"api/me/progress/{book_id}")  # noqa: SLF001
+                                progress_data = json.loads(progress_response)
+                                if progress_data and 'currentTime' in progress_data:
+                                    book_info["progress_minutes"] = round(progress_data['currentTime'] / 60)
+                            except Exception:
+                                # If progress isn't available for this book, continue without it
+                                pass
+
+                        books.append(book_info)
+                except Exception as e:
+                    _LOGGER.error(f"Error fetching books from library {library.name}: {str(e)}")
+                    continue
+
+            return books
+        except Exception as e:
+            _LOGGER.error(f"Error in books_list method: {str(e)}")
+            return []
+
+    async def authors_list(self) -> dict[str, list[dict]]:
+        """Fetch grouped books by authors."""
+        books = await self.books_list()
+        authors_dict = {}
+
+        for book in books:
+            author = book.get('author', 'Unknown')
+            if author not in authors_dict:
+                authors_dict[author] = []
+            authors_dict[author].append({
+                'title': book.get('title'),
+                'narrator': book.get('narrator'),
+                'series': book.get('series'),
+                'cover_url': book.get('cover_url'),
+                'duration_minutes': book.get('duration_minutes'),
+                'progress_minutes': book.get('progress_minutes')
+            })
+
+        return authors_dict
+
+    async def series_list(self) -> dict[str, list[dict]]:
+        """Fetch grouped books by series."""
+        books = await self.books_list()
+        series_dict = {}
+
+        for book in books:
+            raw_series = book.get('series', 'No Series')
+            # Remove everything after '#' symbol and trim trailing spaces
+            series = raw_series.split('#')[0].strip()
+            if not series:  # If the series name becomes empty after processing
+                series = 'No Series'
+
+            if series not in series_dict:
+                series_dict[series] = []
+            series_dict[series].append({
+                'title': book.get('title'),
+                'author': book.get('author'),
+                'narrator': book.get('narrator'),
+                'cover_url': book.get('cover_url'),
+                'duration_minutes': book.get('duration_minutes'),
+                'progress_minutes': book.get('progress_minutes')
+            })
+
+        return series_dict
 
     async def _async_update_data(self) -> dict:
         """Fetch data from API endpoint."""

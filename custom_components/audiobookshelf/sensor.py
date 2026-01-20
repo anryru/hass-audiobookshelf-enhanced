@@ -124,11 +124,184 @@ async def async_setup_entry(
                 ),
             ]
         )
+
+    # Create author and series sensors
+    authors_data = coordinator.data.get("authors_list", {}) if coordinator.data else {}
+    series_data = coordinator.data.get("series_list", {}) if coordinator.data else {}
+
+    author_sensors = []
+    series_sensors = []
+
+    # Create sensors for each author
+    for author_name in authors_data.keys():
+        # Sanitize author name for use in entity ID
+        sanitized_author = "".join(c if c.isalnum() else "_" for c in author_name.lower())
+
+        author_sensor_description = AudiobookShelfSensorEntityDescription(
+            key="author_books",
+            name=f"Audiobookshelf Author: {author_name}",
+            icon="mdi:account-book",
+            key_context=author_name  # Pass the author name as context
+        )
+        author_sensors.append(AudiobookShelfAuthorSensor(coordinator, author_sensor_description))
+
+    # Create sensors for each series
+    for series_name in series_data.keys():
+        # Sanitize series name for use in entity ID
+        sanitized_series = "".join(c if c.isalnum() else "_" for c in series_name.lower())
+
+        series_sensor_description = AudiobookShelfSensorEntityDescription(
+            key="series_books",
+            name=f"Audiobookshelf Series: {series_name}",
+            icon="mdi:bookshelf",
+            key_context=series_name  # Pass the series name as context
+        )
+        series_sensors.append(AudiobookShelfSeriesSensor(coordinator, series_sensor_description))
+
+    # Add all sensors
     entities = [
         AudiobookShelfSensor(coordinator, sensor_description)
         for sensor_description in sensors_descriptions
     ]
+    entities.extend(author_sensors)
+    entities.extend(series_sensors)
     async_add_entities(entities)
+
+
+class AudiobookShelfAuthorSensor(CoordinatorEntity, SensorEntity):
+    """Representation of an author sensor."""
+
+    coordinator: AudiobookShelfDataUpdateCoordinator
+
+    def __init__(
+        self,
+        coordinator: AudiobookShelfDataUpdateCoordinator,
+        sensor_description: AudiobookShelfSensorEntityDescription,
+    ) -> None:
+        """Initialize the author sensor."""
+        self.entity_description: AudiobookShelfSensorEntityDescription = (
+            sensor_description
+        )
+        super().__init__(coordinator, None)
+
+    @property
+    def native_value(self) -> Any | None:
+        """Return the state of the sensor."""
+        # For author sensors, return the number of books
+        if self.entity_description.key == "author_books" and self.entity_description.key_context:
+            author_name = self.entity_description.key_context
+            authors_data = self.coordinator.data.get("authors_list", {})
+            if author_name in authors_data:
+                return len(authors_data[author_name])
+        return 0
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the state attributes of the sensor."""
+        # For author sensors, return all books by this author
+        if self.entity_description.key == "author_books" and self.entity_description.key_context:
+            author_name = self.entity_description.key_context
+            authors_data = self.coordinator.data.get("authors_list", {})
+            if author_name in authors_data:
+                return {
+                    "books": authors_data[author_name],
+                    "author_name": author_name
+                }
+        return None
+
+    @property
+    def device_info(self) -> DeviceInfo | None:
+        """Return device information about this entity."""
+        return {
+            "identifiers": {(DOMAIN, self.coordinator.api_url)},
+            "name": "Audiobookshelf",
+            "manufacturer": "advplyr",
+            "sw_version": VERSION,
+            "configuration_url": self.coordinator.api_url,
+        }
+
+    @property
+    def unique_id(self) -> str:
+        """Return a unique ID."""
+        # Create unique IDs for each author sensor
+        if self.entity_description.key == "author_books" and self.entity_description.key_context:
+            author_name = self.entity_description.key_context
+            sanitized_author = "".join(c if c.isalnum() else "_" for c in author_name.lower())
+            return f"{self.coordinator.api_url}_author_{sanitized_author}"
+        else:
+            url = self.coordinator.api_url
+            key = self.entity_description.key
+            key_context = self.entity_description.key_context
+            key_context_method = self.entity_description.key_context_method
+            return f"{url}_{key}_{key_context}_{key_context_method}"
+
+
+class AudiobookShelfSeriesSensor(CoordinatorEntity, SensorEntity):
+    """Representation of a series sensor."""
+
+    coordinator: AudiobookShelfDataUpdateCoordinator
+
+    def __init__(
+        self,
+        coordinator: AudiobookShelfDataUpdateCoordinator,
+        sensor_description: AudiobookShelfSensorEntityDescription,
+    ) -> None:
+        """Initialize the series sensor."""
+        self.entity_description: AudiobookShelfSensorEntityDescription = (
+            sensor_description
+        )
+        super().__init__(coordinator, None)
+
+    @property
+    def native_value(self) -> Any | None:
+        """Return the state of the sensor."""
+        # For series sensors, return the number of books
+        if self.entity_description.key == "series_books" and self.entity_description.key_context:
+            series_name = self.entity_description.key_context
+            series_data = self.coordinator.data.get("series_list", {})
+            if series_name in series_data:
+                return len(series_data[series_name])
+        return 0
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the state attributes of the sensor."""
+        # For series sensors, return all books in this series
+        if self.entity_description.key == "series_books" and self.entity_description.key_context:
+            series_name = self.entity_description.key_context
+            series_data = self.coordinator.data.get("series_list", {})
+            if series_name in series_data:
+                return {
+                    "books": series_data[series_name],
+                    "series_name": series_name
+                }
+        return None
+
+    @property
+    def device_info(self) -> DeviceInfo | None:
+        """Return device information about this entity."""
+        return {
+            "identifiers": {(DOMAIN, self.coordinator.api_url)},
+            "name": "Audiobookshelf",
+            "manufacturer": "advplyr",
+            "sw_version": VERSION,
+            "configuration_url": self.coordinator.api_url,
+        }
+
+    @property
+    def unique_id(self) -> str:
+        """Return a unique ID."""
+        # Create unique IDs for each series sensor
+        if self.entity_description.key == "series_books" and self.entity_description.key_context:
+            series_name = self.entity_description.key_context
+            sanitized_series = "".join(c if c.isalnum() else "_" for c in series_name.lower())
+            return f"{self.coordinator.api_url}_series_{sanitized_series}"
+        else:
+            url = self.coordinator.api_url
+            key = self.entity_description.key
+            key_context = self.entity_description.key_context
+            key_context_method = self.entity_description.key_context_method
+            return f"{url}_{key}_{key_context}_{key_context_method}"
 
 
 class AudiobookShelfSensor(CoordinatorEntity, SensorEntity):
@@ -157,7 +330,40 @@ class AudiobookShelfSensor(CoordinatorEntity, SensorEntity):
             native_value = getattr(
                 native_value, self.entity_description.key_context_method
             )
+
+        # For the books_list sensor, return the count of books instead of the list
+        if self.entity_description.key == "books_list":
+            if isinstance(native_value, list):
+                return len(native_value)
+            else:
+                return 0
+
         return native_value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the state attributes of the sensor."""
+        # For the books_list sensor, return the books as attributes
+        if self.entity_description.key == "books_list":
+            books_data = self.coordinator.data.get("books_list")
+            if books_data is not None:
+                # Return only essential fields to stay within attribute size limits
+                reduced_books_data = []
+                for book in books_data:
+                    reduced_book = {
+                        "title": book.get("title"),
+                        "author": book.get("author"),
+                        "narrator": book.get("narrator"),
+                        "series": book.get("series"),
+                        "duration_minutes": book.get("duration_minutes"),
+                        "progress_minutes": book.get("progress_minutes")
+                    }
+                    # Only include cover_url if it's essential, as it might be lengthy
+                    if "cover_url" in book:
+                        reduced_book["cover_url"] = book.get("cover_url")
+                    reduced_books_data.append(reduced_book)
+                return {"books": reduced_books_data}
+        return None
 
     @property
     def device_info(self) -> DeviceInfo | None:
