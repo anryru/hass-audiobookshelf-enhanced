@@ -235,6 +235,10 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
 
         for book in books:
             author = book.get('author', 'Unknown')
+            # Handle empty author names
+            if not author or author.strip() == '':
+                author = 'Unknown'
+
             # Process series name to remove everything after '#' symbol and trim trailing spaces
             raw_series = book.get('series', 'No Series')
             series = raw_series.split('#')[0].strip()
