@@ -235,12 +235,18 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
 
         for book in books:
             author = book.get('author', 'Unknown')
+            # Process series name to remove everything after '#' symbol and trim trailing spaces
+            raw_series = book.get('series', 'No Series')
+            series = raw_series.split('#')[0].strip()
+            if not series:  # If the series name becomes empty after processing
+                series = 'No Series'
+
             if author not in authors_dict:
                 authors_dict[author] = []
             authors_dict[author].append({
                 'title': book.get('title'),
                 'narrator': book.get('narrator'),
-                'series': book.get('series'),
+                'series': series,
                 'cover_url': book.get('cover_url'),
                 'duration_minutes': book.get('duration_minutes'),
                 'progress_minutes': book.get('progress_minutes')
