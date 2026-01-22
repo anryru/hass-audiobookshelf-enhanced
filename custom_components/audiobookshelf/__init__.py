@@ -71,6 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     token = entry.data[CONF_API_KEY]
     coordinator = AudiobookShelfDataUpdateCoordinator(
         hass,
+        entry,  # Pass the config entry
         scan_interval=scan_interval,
         api_url=api_url,
         token=token,

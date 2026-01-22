@@ -140,7 +140,7 @@ async def async_setup_entry(
         author_sensor_description = AudiobookShelfSensorEntityDescription(
             key="author_books",
             name=f"Audiobookshelf Author: {author_name}",
-            icon="mdi:account-book",
+            icon="mdi:account",
             key_context=author_name  # Pass the author name as context
         )
         author_sensors.append(AudiobookShelfAuthorSensor(coordinator, author_sensor_description))
@@ -158,6 +158,14 @@ async def async_setup_entry(
         )
         series_sensors.append(AudiobookShelfSeriesSensor(coordinator, series_sensor_description))
 
+    # Create a sensor for current listening sessions
+    current_sessions_sensor_description = AudiobookShelfSensorEntityDescription(
+        key="current_sessions",
+        name="Audiobookshelf Current Sessions",
+        icon="mdi:play-circle",
+    )
+    current_sessions_sensor = AudiobookShelfCurrentSessionsSensor(coordinator, current_sessions_sensor_description)
+
     # Add all sensors
     entities = [
         AudiobookShelfSensor(coordinator, sensor_description)
@@ -165,6 +173,7 @@ async def async_setup_entry(
     ]
     entities.extend(author_sensors)
     entities.extend(series_sensors)
+    entities.append(current_sessions_sensor)
     async_add_entities(entities)
 
 
@@ -302,6 +311,89 @@ class AudiobookShelfSeriesSensor(CoordinatorEntity, SensorEntity):
             key_context = self.entity_description.key_context
             key_context_method = self.entity_description.key_context_method
             return f"{url}_{key}_{key_context}_{key_context_method}"
+
+
+class AudiobookShelfCurrentSessionsSensor(CoordinatorEntity, SensorEntity):
+    """Representation of a current sessions sensor."""
+
+    coordinator: AudiobookShelfDataUpdateCoordinator
+
+    def __init__(
+        self,
+        coordinator: AudiobookShelfDataUpdateCoordinator,
+        sensor_description: AudiobookShelfSensorEntityDescription,
+    ) -> None:
+        """Initialize the current sessions sensor."""
+        self.entity_description: AudiobookShelfSensorEntityDescription = (
+            sensor_description
+        )
+        super().__init__(coordinator, None)
+
+    @property
+    def native_value(self) -> Any | None:
+        """Return the state of the sensor."""
+        # For current sessions sensor, return the number of active sessions
+        current_sessions = self.coordinator.data.get("current_sessions", [])
+        return len(current_sessions)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the state attributes of the sensor."""
+        # Return all current sessions with simplified details
+        current_sessions = self.coordinator.data.get("current_sessions", [])
+        if current_sessions:
+            # Format sessions data for attributes
+            formatted_sessions = []
+            for session in current_sessions:
+                # Use the session data directly since it already contains all the needed information
+                # from the coordinator's current_sessions method
+                media_metadata = session.get('mediaMetadata', {})
+
+                # Get the duration and cover URL directly from the session data
+                total_duration_seconds = session.get('total_duration_seconds', 0)
+                cover_url = session.get('cover_url', '')
+                current_time = session.get('current_time_seconds', 0)
+
+                # Calculate progress percentage
+                progress_percentage = session.get('progress_percentage', 0)
+
+                formatted_session = {
+                    'username': session.get('username', 'Unknown'),
+                    'user_id': session.get('userId', ''),
+                    'title': media_metadata.get('title', 'Unknown'),
+                    'author': session.get('author', 'Unknown'),
+                    'narrator': session.get('narrator', 'Unknown'),
+                    'series': session.get('series', ''),
+                    'cover_url': cover_url,
+                    'current_time_seconds': current_time,
+                    'current_time_formatted': session.get('current_time_formatted', '00:00:00'),
+                    'total_duration_seconds': total_duration_seconds,
+                    'total_duration_formatted': session.get('total_duration_formatted', '00:00:00'),
+                    'progress_percentage': progress_percentage
+                }
+                formatted_sessions.append(formatted_session)
+            return {
+                "active_sessions": formatted_sessions,
+                "session_count": len(formatted_sessions)
+            }
+        return None
+
+    @property
+    def device_info(self) -> DeviceInfo | None:
+        """Return device information about this entity."""
+        return {
+            "identifiers": {(DOMAIN, self.coordinator.api_url)},
+            "name": "Audiobookshelf",
+            "manufacturer": "advplyr",
+            "sw_version": VERSION,
+            "configuration_url": self.coordinator.api_url,
+        }
+
+    @property
+    def unique_id(self) -> str:
+        """Return a unique ID."""
+        # Create unique ID for current sessions sensor
+        return f"{self.coordinator.api_url}_current_sessions"
 
 
 class AudiobookShelfSensor(CoordinatorEntity, SensorEntity):
