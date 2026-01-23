@@ -2,6 +2,6 @@
 
 from homeassistant.const import Platform
 
-VERSION = "v0.2.5"
+VERSION = "v0.0.2"
 DOMAIN = "audiobookshelf-enhanced"
 PLATFORMS: list[Platform] = [Platform.SENSOR]
