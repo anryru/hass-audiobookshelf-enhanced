@@ -25,7 +25,7 @@
 
 ## Examples
 
-![Example of sensors on device](docs/hass-audiobookshelf-example.png)
+![Example of sensors on device](docs/hass-audiobookshelf-enhanced-example.png)
 
 {% if not installed %}
 

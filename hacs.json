@@ -1,4 +1,8 @@
 {
   "name": "Audiobookshelf Enhanced",
-  "homeassistant": "2025.1.4"
+  "homeassistant": "2025.1.4",
+  "render_readme": true,
+  "branch": "dashboard",
+  "documentation": "https://github.com/anryru/hass-audiobookshelf-enhanced/blob/dashboard/README.md",
+  "issue_tracker": "https://github.com/anryru/hass-audiobookshelf-enhanced/issues"
 }

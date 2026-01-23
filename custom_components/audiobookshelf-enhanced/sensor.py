@@ -135,28 +135,36 @@ async def async_setup_entry(
     # Create sensors for each author
     for author_name in authors_data.keys():
         # Sanitize author name for use in entity ID
-        sanitized_author = "".join(c if c.isalnum() else "_" for c in author_name.lower())
+        sanitized_author = "".join(
+            c if c.isalnum() else "_" for c in author_name.lower()
+        )
 
         author_sensor_description = AudiobookShelfSensorEntityDescription(
             key="author_books",
             name=f"Audiobookshelf Author: {author_name}",
             icon="mdi:account",
-            key_context=author_name  # Pass the author name as context
+            key_context=author_name,  # Pass the author name as context
         )
-        author_sensors.append(AudiobookShelfAuthorSensor(coordinator, author_sensor_description))
+        author_sensors.append(
+            AudiobookShelfAuthorSensor(coordinator, author_sensor_description)
+        )
 
     # Create sensors for each series
     for series_name in series_data.keys():
         # Sanitize series name for use in entity ID
-        sanitized_series = "".join(c if c.isalnum() else "_" for c in series_name.lower())
+        sanitized_series = "".join(
+            c if c.isalnum() else "_" for c in series_name.lower()
+        )
 
         series_sensor_description = AudiobookShelfSensorEntityDescription(
             key="series_books",
             name=f"Audiobookshelf Series: {series_name}",
             icon="mdi:bookshelf",
-            key_context=series_name  # Pass the series name as context
+            key_context=series_name,  # Pass the series name as context
         )
-        series_sensors.append(AudiobookShelfSeriesSensor(coordinator, series_sensor_description))
+        series_sensors.append(
+            AudiobookShelfSeriesSensor(coordinator, series_sensor_description)
+        )
 
     # Create a sensor for current listening sessions
     current_sessions_sensor_description = AudiobookShelfSensorEntityDescription(
@@ -164,7 +172,9 @@ async def async_setup_entry(
         name="Audiobookshelf Current Sessions",
         icon="mdi:play-circle",
     )
-    current_sessions_sensor = AudiobookShelfCurrentSessionsSensor(coordinator, current_sessions_sensor_description)
+    current_sessions_sensor = AudiobookShelfCurrentSessionsSensor(
+        coordinator, current_sessions_sensor_description
+    )
 
     # Add all sensors
     entities = [
@@ -197,7 +207,10 @@ class AudiobookShelfAuthorSensor(CoordinatorEntity, SensorEntity):
     def native_value(self) -> Any | None:
         """Return the state of the sensor."""
         # For author sensors, return the number of books
-        if self.entity_description.key == "author_books" and self.entity_description.key_context:
+        if (
+            self.entity_description.key == "author_books"
+            and self.entity_description.key_context
+        ):
             author_name = self.entity_description.key_context
             authors_data = self.coordinator.data.get("authors_list", {})
             if author_name in authors_data:
@@ -208,14 +221,14 @@ class AudiobookShelfAuthorSensor(CoordinatorEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return the state attributes of the sensor."""
         # For author sensors, return all books by this author
-        if self.entity_description.key == "author_books" and self.entity_description.key_context:
+        if (
+            self.entity_description.key == "author_books"
+            and self.entity_description.key_context
+        ):
             author_name = self.entity_description.key_context
             authors_data = self.coordinator.data.get("authors_list", {})
             if author_name in authors_data:
-                return {
-                    "books": authors_data[author_name],
-                    "author_name": author_name
-                }
+                return {"books": authors_data[author_name], "author_name": author_name}
         return None
 
     @property
@@ -233,9 +246,14 @@ class AudiobookShelfAuthorSensor(CoordinatorEntity, SensorEntity):
     def unique_id(self) -> str:
         """Return a unique ID."""
         # Create unique IDs for each author sensor
-        if self.entity_description.key == "author_books" and self.entity_description.key_context:
+        if (
+            self.entity_description.key == "author_books"
+            and self.entity_description.key_context
+        ):
             author_name = self.entity_description.key_context
-            sanitized_author = "".join(c if c.isalnum() else "_" for c in author_name.lower())
+            sanitized_author = "".join(
+                c if c.isalnum() else "_" for c in author_name.lower()
+            )
             return f"{self.coordinator.api_url}_author_{sanitized_author}"
         else:
             url = self.coordinator.api_url
@@ -265,7 +283,10 @@ class AudiobookShelfSeriesSensor(CoordinatorEntity, SensorEntity):
     def native_value(self) -> Any | None:
         """Return the state of the sensor."""
         # For series sensors, return the number of books
-        if self.entity_description.key == "series_books" and self.entity_description.key_context:
+        if (
+            self.entity_description.key == "series_books"
+            and self.entity_description.key_context
+        ):
             series_name = self.entity_description.key_context
             series_data = self.coordinator.data.get("series_list", {})
             if series_name in series_data:
@@ -276,14 +297,14 @@ class AudiobookShelfSeriesSensor(CoordinatorEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return the state attributes of the sensor."""
         # For series sensors, return all books in this series
-        if self.entity_description.key == "series_books" and self.entity_description.key_context:
+        if (
+            self.entity_description.key == "series_books"
+            and self.entity_description.key_context
+        ):
             series_name = self.entity_description.key_context
             series_data = self.coordinator.data.get("series_list", {})
             if series_name in series_data:
-                return {
-                    "books": series_data[series_name],
-                    "series_name": series_name
-                }
+                return {"books": series_data[series_name], "series_name": series_name}
         return None
 
     @property
@@ -301,9 +322,14 @@ class AudiobookShelfSeriesSensor(CoordinatorEntity, SensorEntity):
     def unique_id(self) -> str:
         """Return a unique ID."""
         # Create unique IDs for each series sensor
-        if self.entity_description.key == "series_books" and self.entity_description.key_context:
+        if (
+            self.entity_description.key == "series_books"
+            and self.entity_description.key_context
+        ):
             series_name = self.entity_description.key_context
-            sanitized_series = "".join(c if c.isalnum() else "_" for c in series_name.lower())
+            sanitized_series = "".join(
+                c if c.isalnum() else "_" for c in series_name.lower()
+            )
             return f"{self.coordinator.api_url}_series_{sanitized_series}"
         else:
             url = self.coordinator.api_url
@@ -347,34 +373,38 @@ class AudiobookShelfCurrentSessionsSensor(CoordinatorEntity, SensorEntity):
             for session in current_sessions:
                 # Use the session data directly since it already contains all the needed information
                 # from the coordinator's current_sessions method
-                media_metadata = session.get('mediaMetadata', {})
+                media_metadata = session.get("mediaMetadata", {})
 
                 # Get the duration and cover URL directly from the session data
-                total_duration_seconds = session.get('total_duration_seconds', 0)
-                cover_url = session.get('cover_url', '')
-                current_time = session.get('current_time_seconds', 0)
+                total_duration_seconds = session.get("total_duration_seconds", 0)
+                cover_url = session.get("cover_url", "")
+                current_time = session.get("current_time_seconds", 0)
 
                 # Calculate progress percentage
-                progress_percentage = session.get('progress_percentage', 0)
+                progress_percentage = session.get("progress_percentage", 0)
 
                 formatted_session = {
-                    'username': session.get('username', 'Unknown'),
-                    'user_id': session.get('userId', ''),
-                    'title': media_metadata.get('title', 'Unknown'),
-                    'author': session.get('author', 'Unknown'),
-                    'narrator': session.get('narrator', 'Unknown'),
-                    'series': session.get('series', ''),
-                    'cover_url': cover_url,
-                    'current_time_seconds': current_time,
-                    'current_time_formatted': session.get('current_time_formatted', '00:00:00'),
-                    'total_duration_seconds': total_duration_seconds,
-                    'total_duration_formatted': session.get('total_duration_formatted', '00:00:00'),
-                    'progress_percentage': progress_percentage
+                    "username": session.get("username", "Unknown"),
+                    "user_id": session.get("userId", ""),
+                    "title": media_metadata.get("title", "Unknown"),
+                    "author": session.get("author", "Unknown"),
+                    "narrator": session.get("narrator", "Unknown"),
+                    "series": session.get("series", ""),
+                    "cover_url": cover_url,
+                    "current_time_seconds": current_time,
+                    "current_time_formatted": session.get(
+                        "current_time_formatted", "00:00:00"
+                    ),
+                    "total_duration_seconds": total_duration_seconds,
+                    "total_duration_formatted": session.get(
+                        "total_duration_formatted", "00:00:00"
+                    ),
+                    "progress_percentage": progress_percentage,
                 }
                 formatted_sessions.append(formatted_session)
             return {
                 "active_sessions": formatted_sessions,
-                "session_count": len(formatted_sessions)
+                "session_count": len(formatted_sessions),
             }
         return None
 
@@ -448,7 +478,7 @@ class AudiobookShelfSensor(CoordinatorEntity, SensorEntity):
                         "narrator": book.get("narrator"),
                         "series": book.get("series"),
                         "duration_minutes": book.get("duration_minutes"),
-                        "progress_minutes": book.get("progress_minutes")
+                        "progress_minutes": book.get("progress_minutes"),
                     }
                     # Only include cover_url if it's essential, as it might be lengthy
                     if "cover_url" in book:

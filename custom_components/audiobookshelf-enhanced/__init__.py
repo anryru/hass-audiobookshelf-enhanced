@@ -15,7 +15,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 
-from custom_components.audiobookshelf_enhanced.config_flow import validate_config, verify_config
+from custom_components.audiobookshelf_enhanced.config_flow import (
+    validate_config,
+    verify_config,
+)
 
 from .audiobook_shelf_data_update_coordinator import AudiobookShelfDataUpdateCoordinator
 from .const import DOMAIN, PLATFORMS
@@ -57,7 +60,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise ConfigEntryNotReady(error_message)
 
     _LOGGER.debug(
-        "Setting up Audiobookshelf Enhanced with config: %s", clean_config(entry.data.copy())
+        "Setting up Audiobookshelf Enhanced with config: %s",
+        clean_config(entry.data.copy()),
     )
 
     errors = validate_config(entry.data.copy())
