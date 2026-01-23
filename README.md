@@ -46,7 +46,7 @@
 
 1. Using the tool of choice open the directory (folder) for your Home Assistant configuration (where you find `configuration.yaml`)
 2. If you do not have a `custom_components` directory (folder) there, you need to create it
-3. Download the `AudiobookshelfEnhanced_vX.X.X.zip` file from the [latest release](https://github.com/wolffshots/hass-audiobookshelf/releases/latest)
+3. Download the `AudiobookshelfEnhanced_vX.X.X.zip` file from the [latest release](https://github.com/anryru/hass-audiobookshelf-enhanced/releases/latest)
 4. Unzip the folder and place it into `custom_components`
 5. Restart Home Assistant
 6. In the Home Assistant UI go to "Configuration" -> "Integrations" click "+" and search for "Audiobookshelf Enhanced"
@@ -64,7 +64,7 @@
 For more info on what the token can be used for see: https://api.audiobookshelf.org/#introduction
 
 ### Setting up via the UI
-![Config in UI](docs/hass-audiobookshelf-config.png)
+![Config in UI](docs/hass-audiobookshelf-enhanced-config.png)
 
 | Variable        | Description                                                                                               |
 | --------------- | --------------------------------------------------------------------------------------------------------- |
@@ -83,14 +83,12 @@ Code template was mainly taken from [@Ludeeus](https://github.com/ludeeus)'s [in
 [integration_blueprint]: https://github.com/custom-components/integration_blueprint
 [black]: https://github.com/psf/black
 [black-shield]: https://img.shields.io/badge/code%20style-black-000000.svg?style=for-the-badge
-[buymecoffee]: https://www.buymeacoffee.com/wolffshots
-[buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
-[commits-shield]: https://img.shields.io/github/commit-activity/y/wolffshots/hass-audiobookshelf.svg?style=for-the-badge
-[commits]: https://github.com/wolffshots/hass-audiobookshelf/commits/main
-[license-shield]: https://img.shields.io/github/license/wolffshots/hass-audiobookshelf.svg?style=for-the-badge
-[maintenance-shield]: https://img.shields.io/badge/maintainer-%40wolffshots-blue.svg?style=for-the-badge
+[commits-shield]: https://img.shields.io/github/commit-activity/y/anryru/hass-audiobookshelf-enhanced.svg?style=for-the-badge
+[commits]: https://github.com/wolffshots/hass-audiobookshelf-enhanced/commits/main
+[license-shield]: https://img.shields.io/github/license/anryru/hass-audiobookshelf-enhanced.svg?style=for-the-badge
+[maintenance-shield]: https://img.shields.io/badge/maintainer-%40anryru-blue.svg?style=for-the-badge
 [pre-commit]: https://github.com/pre-commit/pre-commit
 [pre-commit-shield]: https://img.shields.io/badge/pre--commit-enabled-brightgreen?style=for-the-badge
-[releases-shield]: https://img.shields.io/github/release/wolffshots/hass-audiobookshelf.svg?style=for-the-badge
-[releases]: https://github.com/wolffshots/hass-audiobookshelf/releases
-[user_profile]: https://github.com/wolffshots
+[releases-shield]: https://img.shields.io/github/release/anryru/hass-audiobookshelf-enhanced.svg?style=for-the-badge
+[releases]: https://github.com/anryru/hass-audiobookshelf-enhanced/releases
+[user_profile]: https://github.com/anryru
