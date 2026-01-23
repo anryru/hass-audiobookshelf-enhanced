@@ -1,0 +1,17 @@
+{
+  "domain": "audiobookshelf-enhanced",
+  "name": "Audiobookshelf Enhanced",
+  "codeowners": [
+    "@anryru"
+  ],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/anryru/hass-audiobookshelf-enhanced",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/anryru/hass-audiobookshelf-enhanced/issues",
+  "requirements": [
+    "aioaudiobookshelf"
+  ],
+  "version": "0.2.5"
+}
