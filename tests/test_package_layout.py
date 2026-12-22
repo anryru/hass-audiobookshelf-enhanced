@@ -1,6 +1,7 @@
-"""Guard against imports that only work under one installation directory name."""
+"""Guard against imports and JSON that break HACS installation."""
 
 import ast
+import json
 from pathlib import Path
 
 COMPONENT = (
@@ -31,3 +32,11 @@ def test_component_uses_relative_self_imports() -> None:
                 )
 
     assert offenders == []
+
+
+def test_manifest_is_valid_json_without_bom() -> None:
+    """HACS parses manifest.json with a strict JSON parser; a BOM breaks it."""
+    raw = (COMPONENT / "manifest.json").read_bytes()
+
+    assert not raw.startswith(b"\xef\xbb\xbf")
+    assert json.loads(raw.decode("utf-8"))["domain"] == "audiobookshelf-enhanced"
