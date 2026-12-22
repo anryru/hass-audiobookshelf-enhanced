@@ -32,7 +32,7 @@ jobs:
           import sys
 
           tag = os.environ["TAG"]
-          component = pathlib.Path("custom_components/audiobookshelf")
+          component = pathlib.Path("custom_components/audiobookshelf_enhanced")
 
           const = (component / "const.py").read_text(encoding="utf-8")
           const_version = re.search(r'^VERSION = "([^"]+)"', const, re.M).group(1)
@@ -58,7 +58,7 @@ jobs:
       - name: "ZIP the integration directory"
         shell: "bash"
         run: |
-          cd "${{ github.workspace }}/custom_components/audiobookshelf"
+          cd "${{ github.workspace }}/custom_components/audiobookshelf_enhanced"
           zip "Audiobookshelf_$TAG.zip" -r ./
 
       # Pinned to a commit: this step holds a write-scoped token and builds the
@@ -67,4 +67,4 @@ jobs:
       - name: "Upload the ZIP file to the release"
         uses: "softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228" # v3.0.2
         with:
-          files: ${{ github.workspace }}/custom_components/audiobookshelf/Audiobookshelf_${{ env.TAG }}.zip
+          files: ${{ github.workspace }}/custom_components/audiobookshelf_enhanced/Audiobookshelf_${{ env.TAG }}.zip
