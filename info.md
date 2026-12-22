@@ -74,7 +74,7 @@ This is the only thing the integration does that leaves your network. Left off, 
 
 ## Actions
 
-### `audiobookshelf.remove_my_progress`
+### `audiobookshelf-enhanced.remove_my_progress`
 
 Removes listening progress from every book whose series name matches the text you give it. **This cannot be undone.**
 
@@ -100,9 +100,9 @@ It walks every item in every library, so it can take a while on a large server. 
 ### Installation with HACS
 
 1. Make sure you have HACS fully set up (if you don't you can do so [here](https://hacs.xyz/docs/use/))
-2. Open up HACS in you Home Assistant instance and search for "Audiobookshelf" and add it
+2. Open up HACS in you Home Assistant instance and search for "Audiobookshelf Enhanced" and add it
 3. Restart Home Assistant once it is installed
-4. In the Home Assistant UI go to "Configuration" -> "Integrations" click "+" and search for "Audiobookshelf"
+4. In the Home Assistant UI go to "Configuration" -> "Integrations" click "+" and search for "Audiobookshelf Enhanced"
 5. Click on "Audiobookshelf" and proceed to [Configuration](#configuration)
 
 ### Manual installation
@@ -112,7 +112,7 @@ It walks every item in every library, so it can take a while on a large server. 
 3. Download the `Audiobookshelf_vX.X.X.zip` file from the [latest release](https://github.com/anryru/hass-audiobookshelf-enhanced/releases/latest)
 4. Unzip the folder and place it into `custom_components`
 5. Restart Home Assistant
-6. In the Home Assistant UI go to "Configuration" -> "Integrations" click "+" and search for "Audiobookshelf"
+6. In the Home Assistant UI go to "Configuration" -> "Integrations" click "+" and search for "Audiobookshelf Enhanced"
 7. Click on "Audiobookshelf" and proceed to [Configuration](#configuration)
 
 {% endif %}

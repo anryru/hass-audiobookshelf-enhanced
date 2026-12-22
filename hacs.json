@@ -1,4 +1,5 @@
 {
   "name": "Audiobookshelf Enhanced",
-  "homeassistant": "2025.1.4"
+  "homeassistant": "2025.1.4",
+  "render_readme": true
 }

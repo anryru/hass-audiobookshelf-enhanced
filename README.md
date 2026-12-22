@@ -1,5 +1,7 @@
 # Audiobookshelf Enhanced
 
+English | [Русский](README.ru.md)
+
 Enhanced fork of [wolffshots/hass-audiobookshelf](https://github.com/wolffshots/hass-audiobookshelf). It keeps the `audiobookshelf-enhanced` integration domain so an existing Enhanced install, its config entry, entities and history survive an in-place upgrade.
 
 [![GitHub Release][releases-shield]][releases]
@@ -81,7 +83,7 @@ This is the only thing the integration does that leaves your network. Left off, 
 
 ## Actions
 
-### `audiobookshelf.remove_my_progress`
+### `audiobookshelf-enhanced.remove_my_progress`
 
 Removes listening progress from every book whose series name matches the text you give it. **This cannot be undone.**
 
@@ -98,27 +100,741 @@ It walks every item in every library, so it can take a while on a large server. 
 
 ## Examples
 
-![Example of sensors on device](docs/hass-audiobookshelf-example.png)
+![Example of sensors on device](docs/hass-audiobookshelf-enhanced-example.png)
+![Example of author and series sensors](docs/hass-audiobookshelf-enhanced-example2.png)
+
+## Lovelace card examples
+
+### Standard cards
+![Example in UI](docs/hass-audiobookshelf-enhanced-UI-simple-example.png)
+
+
+<details>
+<summary>📝 Click to show the code</summary>
+
+```yaml
+type: vertical-stack
+cards:
+  - type: conditional
+    conditions:
+      - entity: sensor.audiobookshelf_current_sessions
+        state_not: "0"
+    card:
+      type: markdown
+      content: >
+        {% if states('sensor.audiobookshelf_current_sessions')|int > 0 and
+        states.sensor.audiobookshelf_current_sessions.attributes.active_sessions
+        %} {% set session =
+        states.sensor.audiobookshelf_current_sessions.attributes.active_sessions[0]
+        %} {% set progress = session.progress_percentage|float %}
+
+        <div style="display: flex; align-items: center; gap: 20px; padding:
+        16px; background: linear-gradient(135deg, rgba(40,40,50,0.95) 0%,
+        rgba(30,30,40,0.95) 100%); border-radius: 16px; border: 1px solid
+        rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.3);">
+          <div>
+            <img src="{{ session.cover_url }}"
+                 alt="Cover: {{ session.title }}"
+                 style="width: 140px; height: 140px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 20px rgba(0,0,0,0.4);">
+          </div>
+          <div style="flex: 1;">
+            <div style="font-size: 1.3em; font-weight: bold; color: #fff; margin-bottom: 6px; line-height: 1.2;">
+              📖 {{ session.title }}
+            </div>
+            <div style="font-size: 1em; color: #aaa; margin-bottom: 4px;">
+              ✍️ {{ session.author }}
+            </div>
+        {% if session.series and session.series|trim %} <div style="font-size:
+        0.9em; color: #888; margin-bottom: 12px;">
+          📚 {{ session.series }}
+        </div> {% endif %}
+            <div style="margin-top: 20px;">
+              <div style="font-size: 0.9em; font-weight: bold; color: #4a9eff; margin-bottom: 4px;">
+                ⏳ {{ "%.1f"|format(progress) }}%
+              </div>
+              <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                <div style="height: 100%; width: {{ progress }}%; background: linear-gradient(90deg, #4a9eff 0%, #2979ff 100%); border-radius: 3px;"></div>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-family: monospace; font-size: 0.85em; color: #ccc; margin-top: 6px;">
+                <span>▶️ {{ session.current_time_formatted }}</span>
+                <span>⏱️ {{ session.total_duration_formatted }}</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.75em; color: #666; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
+                <span>🎙️ {{ session.narrator if session.narrator else 'Narrator not specified' }}</span>
+                <span>👤 {{ session.username if session.username else 'User' }}</span>
+              </div>
+            </div>
+          </div>
+        </div> {% else %} <div style="padding: 20px; text-align: center; color:
+        #888;">
+          No active audiobooks
+        </div> {% endif %}
+
+```
+</details>
+
+### Mushroom card
+![Example in UI](docs/hass-audiobookshelf-enhanced-UI-mushroom-example.png)
+
+> **Requires:** [![Mushroom](https://img.shields.io/badge/HACS-Mushroom-41BDF5)](https://github.com/piitaya/lovelace-mushroom)  
+> Mushroom is a set of beautiful card components for Home Assistant. Install it through HACS before using this example.
+
+<details>
+<summary>📝 Click to show the code</summary>
+
+```yaml
+type: vertical-stack
+cards:
+  - type: conditional
+    conditions:
+      - entity: sensor.audiobookshelf_current_sessions
+        state_not: "0"
+    card:
+      type: vertical-stack
+      cards:
+        - type: markdown
+          content: >
+            <img src="{{
+            states.sensor.audiobookshelf_current_sessions.attributes.active_sessions[0].cover_url
+            }}"
+                 alt="Book cover"
+                 style="width: 140px; height: 140px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 20px rgba(0,0,0,0.4);">
+  - type: custom:mushroom-template-card
+    primary: >
+      {{state_attr('sensor.audiobookshelf_current_sessions',
+      'active_sessions')[0].title}}
+    secondary: >
+      {{state_attr('sensor.audiobookshelf_current_sessions',
+      'active_sessions')[0].author}}
+    icon: mdi:book-open-page-variant
+    layout: horizontal
+    icon_color: deep-purple
+  - type: custom:mushroom-template-card
+    primary: >
+      {{state_attr('sensor.audiobookshelf_current_sessions',
+      'active_sessions')[0].series}}
+    icon: mdi:bookshelf
+    layout: horizontal
+    icon_color: blue
+  - type: custom:mushroom-template-card
+    primary: >
+      {{state_attr('sensor.audiobookshelf_current_sessions',
+      'active_sessions')[0].current_time_formatted}} /
+      {{state_attr('sensor.audiobookshelf_current_sessions',
+      'active_sessions')[0].total_duration_formatted}}
+    secondary: >
+      {{state_attr('sensor.audiobookshelf_current_sessions',
+      'active_sessions')[0].progress_percentage|float|round(1)}}%
+    icon: mdi:timer-music
+    layout: horizontal
+    icon_color: green
+    card_mod:
+      style: |
+        ha-card {
+          overflow: visible;
+        }
+        .progress {
+          height: 6px;
+          background: rgba(0,0,0,0.1);
+          border-radius: 3px;
+          margin-top: 8px;
+          overflow: hidden;
+        }
+        .progress-bar {
+          height: 100%;
+          background: linear-gradient(90deg, #4a9eff, #2979ff);
+          border-radius: 3px;
+        }
+      .: >
+        const progress = {{ state_attr('sensor.audiobookshelf_current_sessions',
+        'active_sessions')[0].progress_percentage|float }};
+
+        this.querySelector('.progress-bar').style.width = `${progress}%`;
+```
+</details>
+
+### Button card
+![Example in UI](docs/hass-audiobookshelf-enhanced-UI-button-card-example.png)
+
+> **Requires:** [![Button Card](https://img.shields.io/badge/HACS-Button_Card-41BDF5)](https://github.com/custom-cards/button-card)  
+> Button card is a powerful custom card for building unique buttons with full control over their style and behaviour.
+
+
+<details>
+<summary>📝 Click to show the code</summary>
+
+```yaml
+type: custom:button-card
+entity: sensor.audiobookshelf_current_sessions
+show_entity_picture: false
+show_name: false
+show_state: false
+show_label: true
+show_icon: false
+aspect_ratio: 2/1
+styles:
+  card:
+    - padding: 16px
+    - background: >-
+        linear-gradient(135deg, rgba(40,40,50,0.95) 0%, rgba(30,30,40,0.95)
+        100%)
+    - border-radius: 16px
+    - box-shadow: 0 8px 32px rgba(0,0,0,0.3)
+    - border: 1px solid rgba(255,255,255,0.1)
+label: |
+  [[[
+    const sessions = entity.attributes.active_sessions;
+    if (sessions && sessions.length > 0) {
+      const session = sessions[0];
+      const progress = session.progress_percentage || 0;
+      
+      // Build the cover URL
+      let coverUrl = '/local/icons/audiobook-default.png';
+      if (session.cover_url) {
+        coverUrl = session.cover_url.startsWith('/local/') ? window.location.origin + session.cover_url : session.cover_url;
+      }
+      
+      return `
+        <div style="display: flex; align-items: center; gap: 20px; height: 100%;">
+          <div style="flex: 0 0 140px;">
+            <img src="${coverUrl}" style="width: 140px; height: 140px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 20px rgba(0,0,0,0.4);" />
+          </div>
+          <div style="flex: 1; display: flex; flex-direction: column; height: 140px;">
+            <div style="font-size: 1.3em; font-weight: 700; color: #fff; margin-bottom: 6px; line-height: 1.2;">${session.title}</div>
+            <div style="font-size: 1em; color: #aaa; margin-bottom: 4px;">${session.author || ''}</div>
+            <div style="font-size: 0.8em; color: #888; margin-bottom: 12px;">${session.series || ''}</div>
+            <div style="margin-top: auto;">
+              <!-- Listening percentage above the progress bar -->
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <div style="font-size: 0.85em; font-weight: 600; color: #4a9eff;">${progress.toFixed(1)}%</div>
+                <!-- Uncomment to show the word "progress" on the right:
+                <div style="font-size: 0.75em; color: #666;">Progress</div>
+                -->
+              </div>
+              <!-- Progress bar -->
+              <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin: 0 0 6px 0;">
+                <div style="height: 100%; width: ${progress}%; background: linear-gradient(90deg, #4a9eff 0%, #2979ff 100%); border-radius: 3px;"></div>
+              </div>
+              <!-- Time -->
+              <div style="display: flex; justify-content: space-between; font-size: 0.85em; color: #ccc; font-family: monospace;">
+                <span>${session.current_time_formatted || '00:00:00'}</span>
+                <span>${session.total_duration_formatted || '00:00:00'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    return '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #888; font-style: italic;">No active audiobooks</div>';
+  ]]]
+state:
+  - operator: template
+    value: |
+      [[[ return entity.attributes.session_count > 0 ]]]
+    styles:
+      card:
+        - opacity: "1"
+  - operator: default
+    styles:
+      card:
+        - opacity: "0.6"
+```
+
+</details>
+
+#### Long titles: add a marquee
+![Example in UI](docs/hass-audiobookshelf-enhanced-UI-button-card-example.gif)
+
+How to edit
+
+<details>
+<summary>📝 Click to show the code</summary>
+replace:
+
+```yaml
+          <div style="flex: 1; display: flex; flex-direction: column; height: 140px;">
+            <div style="font-size: 1.3em; font-weight: 700; color: #fff; margin-bottom: 6px; line-height: 1.2;">${session.title}</div>
+            <div style="font-size: 1em; color: #aaa; margin-bottom: 4px;">${session.author || ''}</div>
+            <div style="font-size: 0.8em; color: #888; margin-bottom: 12px;">${session.series || ''}</div>
+```
+
+with:
+
+```yaml
+            <div style="flex: 1; display: flex; flex-direction: column; height: 140px;">
+              <div style="font-size: 1.3em; font-weight: 700; color: #fff; margin-bottom: 6px; line-height: 1.2;">${session.title}</div>
+              <div style="font-size: 1em; color: #aaa; margin-bottom: 4px;">${session.author || ''}</div>
+              <div style="
+            white-space: nowrap;
+            animation: marquee 15s linear infinite;
+            padding-left: 100%;
+            display: inline-block;
+          ">
+           ${session.series || ''}
+          </div>
+          <style>
+            @keyframes marquee {
+              0% { transform: translateX(0); }
+              100% { transform: translateX(-100%); }
+            }
+          </style>
+```
+</details>
+
+Complete card example
+
+
+<details>
+<summary>📝 Click to show the code</summary>
+
+```yaml
+type: custom:button-card
+entity: sensor.audiobookshelf_current_sessions
+show_entity_picture: false
+show_name: false
+show_state: false
+show_label: true
+show_icon: false
+aspect_ratio: 2/1
+styles:
+  card:
+    - padding: 16px
+    - background: >-
+        linear-gradient(135deg, rgba(40,40,50,0.95) 0%, rgba(30,30,40,0.95)
+        100%)
+    - border-radius: 16px
+    - box-shadow: 0 8px 32px rgba(0,0,0,0.3)
+    - border: 1px solid rgba(255,255,255,0.1)
+label: |
+  [[[
+    const sessions = entity.attributes.active_sessions;
+    if (sessions && sessions.length > 0) {
+      const session = sessions[0];
+      const progress = session.progress_percentage || 0;
+      
+      // Build the cover URL
+      let coverUrl = '/local/icons/audiobook-default.png';
+      if (session.cover_url) {
+        coverUrl = session.cover_url.startsWith('/local/') ? window.location.origin + session.cover_url : session.cover_url;
+      }
+      
+      return `
+        <div style="display: flex; align-items: center; gap: 20px; height: 100%;">
+          <div style="flex: 0 0 140px;">
+            <img src="${coverUrl}" style="width: 140px; height: 140px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 20px rgba(0,0,0,0.4);" />
+          </div>
+            <div style="flex: 1; display: flex; flex-direction: column; height: 140px;">
+              <div style="font-size: 1.3em; font-weight: 700; color: #fff; margin-bottom: 6px; line-height: 1.2;">${session.title}</div>
+              <div style="font-size: 1em; color: #aaa; margin-bottom: 4px;">${session.author || ''}</div>
+              <div style="
+            white-space: nowrap;
+            animation: marquee 15s linear infinite;
+            padding-left: 100%;
+            display: inline-block;
+          ">
+           ${session.series || ''}
+          </div>
+          <style>
+            @keyframes marquee {
+              0% { transform: translateX(0); }
+              100% { transform: translateX(-100%); }
+            }
+          </style>
+            <div style="margin-top: auto;">
+              <!-- Listening percentage above the progress bar -->
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <div style="font-size: 0.85em; font-weight: 600; color: #4a9eff;">${progress.toFixed(1)}%</div>
+                <!-- Uncomment to show the word "progress" on the right:
+                <div style="font-size: 0.75em; color: #666;">Progress</div>
+                -->
+              </div>
+              <!-- Progress bar -->
+              <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin: 0 0 6px 0;">
+                <div style="height: 100%; width: ${progress}%; background: linear-gradient(90deg, #4a9eff 0%, #2979ff 100%); border-radius: 3px;"></div>
+              </div>
+              <!-- Time -->
+              <div style="display: flex; justify-content: space-between; font-size: 0.85em; color: #ccc; font-family: monospace;">
+                <span>${session.current_time_formatted || '00:00:00'}</span>
+                <span>${session.total_duration_formatted || '00:00:00'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    return '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #888; font-style: italic;">No active audiobooks</div>';
+  ]]]
+state:
+  - operator: template
+    value: |
+      [[[ return entity.attributes.session_count > 0 ]]]
+    styles:
+      card:
+        - opacity: "1"
+  - operator: default
+    styles:
+      card:
+        - opacity: "0.6"
+```
+</details>
+
+#### Build the list of current sessions dynamically
+![Example in UI](docs/hass-audiobookshelf-enhanced-UI-button-card-example2.png)
+
+
+<details>
+<summary>📝 Click to show the code</summary>
+
+```yaml
+type: custom:button-card
+entity: sensor.audiobookshelf_current_sessions
+show_label: true
+show_name: false
+show_state: false
+show_icon: false
+styles:
+  card:
+    - padding: 12px
+    - background: >-
+        linear-gradient(135deg, rgba(40,40,50,0.95) 0%, rgba(30,30,40,0.95)
+        100%)
+    - border-radius: 16px
+    - box-shadow: 0 8px 32px rgba(0,0,0,0.3)
+    - border: 1px solid rgba(255,255,255,0.1)
+label: |
+  [[[
+    const sessions = entity.attributes.active_sessions || [];
+    
+    if (sessions.length === 0) {
+      return '<div style="display: flex; align-items: center; justify-content: center; height: 100px; color: #888; font-style: italic;">No active audiobooks</div>';
+    }
+    
+    let result = '';
+    
+    sessions.forEach((session, index) => {
+      const progress = session.progress_percentage || 0;
+      let coverUrl = '/local/icons/audiobook-default.png';
+      if (session.cover_url) {
+        coverUrl = session.cover_url.startsWith('/local/') ? window.location.origin + session.cover_url : session.cover_url;
+      }
+      
+      result += `
+        <div style="display: flex; align-items: center; gap: 16px; margin-bottom: ${index < sessions.length - 1 ? '16px' : '0'}; padding-bottom: ${index < sessions.length - 1 ? '16px' : '0'}; ${index < sessions.length - 1 ? 'border-bottom: 1px solid rgba(255,255,255,0.1)' : ''}">
+          <div style="flex: 0 0 80px;">
+            <img src="${coverUrl}" style="width: 80px; height: 80px; border-radius: 8px; object-fit: cover; box-shadow: 0 4px 12px rgba(0,0,0,0.3);" />
+          </div>
+          <div style="flex: 1; display: flex; flex-direction: column; min-height: 80px;">
+            <div style="font-size: 1.1em; font-weight: 600; color: #fff; margin-bottom: 4px; line-height: 1.2;">${session.title}</div>
+            <div style="font-size: 0.9em; color: #aaa; margin-bottom: 2px;">${session.author || ''}</div>
+            <div style="font-size: 0.8em; color: #888; margin-bottom: 8px;">${session.series || ''}</div>
+            <div style="margin-top: auto;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <div style="font-size: 0.85em; font-weight: 600; color: #4a9eff;">${progress.toFixed(1)}%</div>
+              </div>
+              <div style="height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; margin: 0 0 4px 0;">
+                <div style="height: 100%; width: ${progress}%; background: linear-gradient(90deg, #4a9eff 0%, #2979ff 100%); border-radius: 2px;"></div>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.8em; color: #ccc; font-family: monospace;">
+                <span>${session.current_time_formatted || '00:00:00'}</span>
+                <span>${session.total_duration_formatted || '00:00:00'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    
+    return result;
+  ]]]
+```
+</details>
+
+### Simple Swipe Card with Button Card
+![Example in UI](docs/hass-audiobookshelf-enhanced-UI-simple-swap-card-example.gif)
+> **Requires:** [![Button Card](https://img.shields.io/badge/HACS-Button_Card-41BDF5)](https://github.com/custom-cards/button-card)  
+> **Requires:** [![Simple Swap Card](https://img.shields.io/badge/HACS-Simple_Swipe_Card-41BDF5)](https://github.com/nutteloost/simple-swipe-card/tree/main)  
+> 
+> Simple Swipe Card creates a swipeable card slider with progress indicators and autoplay.
+
+This card cannot build its contents automatically from the number of sessions. Add the number of cards you need manually.
+
+Duplicate the button-card inside simple-swipe-card and set the card's index in **session_index:**.
+
+
+<details>
+<summary>📝 Click to show the code</summary>
+
+```yaml
+type: custom:simple-swipe-card
+title: Audiobooks
+parameters:
+  card_style:
+    - padding: 0px
+  indicator: bottom
+  transition_time: 300
+  wrap: true
+cards:
+  - type: custom:button-card
+    variables:
+      session_index: 0
+    entity: sensor.audiobookshelf_current_sessions
+    show_entity_picture: false
+    show_name: false
+    show_state: false
+    show_label: true
+    show_icon: false
+    aspect_ratio: 2/1
+    styles:
+      card:
+        - padding: 16px
+        - background: >-
+            linear-gradient(135deg, rgba(40,40,50,0.95) 0%, rgba(30,30,40,0.95)
+            100%)
+        - border-radius: 16px
+        - box-shadow: 0 8px 32px rgba(0,0,0,0.3)
+        - border: 1px solid rgba(255,255,255,0.1)
+    label: |
+      [[[
+        const sessions = entity.attributes.active_sessions || [];
+        const index = variables.session_index || 0;
+        
+        if (sessions.length > index) {
+          const session = sessions[index];
+          const progress = session.progress_percentage || 0;
+          
+          // Build the cover URL
+          let coverUrl = '/local/icons/audiobook-default.png';
+          if (session.cover_url) {
+            coverUrl = session.cover_url.startsWith('/local/') ? window.location.origin + session.cover_url : session.cover_url;
+          }
+          
+          return `
+            <div style="display: flex; align-items: center; gap: 20px; height: 100%;">
+              <div style="flex: 0 0 140px;">
+                <img src="${coverUrl}" style="width: 140px; height: 140px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 20px rgba(0,0,0,0.4);" />
+              </div>
+              <div style="flex: 1; display: flex; flex-direction: column; height: 140px; min-width: 0;">
+                <div style="font-size: 1.3em; font-weight: 700; color: #fff; margin-bottom: 6px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${session.title}</div>
+                <div style="font-size: 1em; color: #aaa; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${session.author || ''}</div>
+                <div style="font-size: 0.8em; color: #888; margin-bottom: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${session.series || ''}</div>
+                <div style="margin-top: auto;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <div style="font-size: 0.85em; font-weight: 600; color: #4a9eff;">${progress.toFixed(1)}%</div>
+                  </div>
+                  <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin: 0 0 6px 0;">
+                    <div style="height: 100%; width: ${progress}%; background: linear-gradient(90deg, #4a9eff 0%, #2979ff 100%); border-radius: 3px;"></div>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 0.85em; color: #ccc; font-family: monospace;">
+                    <span style="flex-shrink: 0;">${session.current_time_formatted || '00:00:00'}</span>
+                    <span style="flex-shrink: 0; margin-left: 8px;">${session.total_duration_formatted || '00:00:00'}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        return '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #888; font-style: italic;">No active audiobooks</div>';
+      ]]]
+  - type: custom:button-card
+    variables:
+      session_index: 1
+    entity: sensor.audiobookshelf_current_sessions
+    show_entity_picture: false
+    show_name: false
+    show_state: false
+    show_label: true
+    show_icon: false
+    aspect_ratio: 2/1
+    styles:
+      card:
+        - padding: 16px
+        - background: >-
+            linear-gradient(135deg, rgba(40,40,50,0.95) 0%, rgba(30,30,40,0.95)
+            100%)
+        - border-radius: 16px
+        - box-shadow: 0 8px 32px rgba(0,0,0,0.3)
+        - border: 1px solid rgba(255,255,255,0.1)
+    label: |
+      [[[
+        const sessions = entity.attributes.active_sessions || [];
+        const index = variables.session_index || 0;
+        
+        if (sessions.length > index) {
+          const session = sessions[index];
+          const progress = session.progress_percentage || 0;
+          
+          // Build the cover URL
+          let coverUrl = '/local/icons/audiobook-default.png';
+          if (session.cover_url) {
+            coverUrl = session.cover_url.startsWith('/local/') ? window.location.origin + session.cover_url : session.cover_url;
+          }
+          
+          return `
+            <div style="display: flex; align-items: center; gap: 20px; height: 100%;">
+              <div style="flex: 0 0 140px;">
+                <img src="${coverUrl}" style="width: 140px; height: 140px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 20px rgba(0,0,0,0.4);" />
+              </div>
+              <div style="flex: 1; display: flex; flex-direction: column; height: 140px; min-width: 0;">
+                <div style="font-size: 1.3em; font-weight: 700; color: #fff; margin-bottom: 6px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${session.title}</div>
+                <div style="font-size: 1em; color: #aaa; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${session.author || ''}</div>
+                <div style="font-size: 0.8em; color: #888; margin-bottom: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${session.series || ''}</div>
+                <div style="margin-top: auto;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <div style="font-size: 0.85em; font-weight: 600; color: #4a9eff;">${progress.toFixed(1)}%</div>
+                  </div>
+                  <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin: 0 0 6px 0;">
+                    <div style="height: 100%; width: ${progress}%; background: linear-gradient(90deg, #4a9eff 0%, #2979ff 100%); border-radius: 3px;"></div>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 0.85em; color: #ccc; font-family: monospace;">
+                    <span style="flex-shrink: 0;">${session.current_time_formatted || '00:00:00'}</span>
+                    <span style="flex-shrink: 0; margin-left: 8px;">${session.total_duration_formatted || '00:00:00'}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        return '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #888; font-style: italic;">No active audiobooks</div>';
+      ]]]
+```
+</details>
+
+![Example in UI](docs/hass-audiobookshelf-enhanced-UI-simple-swap-card-example2.gif)
+
+
+<details>
+<summary>📝 Click to show the code</summary>
+
+```yaml
+type: custom:simple-swipe-card
+title: Audiobooks
+parameters:
+  card_style:
+    - padding: 0px
+  indicator: bottom
+  transition_time: 300
+  wrap: true
+cards:
+  - type: markdown
+    content: >
+      {% if states('sensor.audiobookshelf_current_sessions')|int > 0 and
+      states.sensor.audiobookshelf_current_sessions.attributes.active_sessions
+      %} {% set session =
+      states.sensor.audiobookshelf_current_sessions.attributes.active_sessions[0]
+      %} {% set progress = session.progress_percentage|float %}
+
+      <div style="display: flex; align-items: center; gap: 20px; padding: 16px;
+      background: linear-gradient(135deg, rgba(40,40,50,0.95) 0%,
+      rgba(30,30,40,0.95) 100%); border-radius: 16px; border: 1px solid
+      rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.3);">
+        <div>
+          <img src="{{ session.cover_url }}"
+               alt="Cover: {{ session.title }}"
+               style="width: 140px; height: 140px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 20px rgba(0,0,0,0.4);">
+        </div>
+        <div style="flex: 1;">
+          <div style="font-size: 1.3em; font-weight: bold; color: #fff; margin-bottom: 6px; line-height: 1.2;">
+            📖 {{ session.title }}
+          </div>
+          <div style="font-size: 1em; color: #aaa; margin-bottom: 4px;">
+            ✍️ {{ session.author }}
+          </div>
+      {% if session.series and session.series|trim %} <div style="font-size:
+      0.9em; color: #888; margin-bottom: 12px;">
+        📚 {{ session.series }}
+      </div> {% endif %}
+          <div style="margin-top: 20px;">
+            <div style="font-size: 0.9em; font-weight: bold; color: #4a9eff; margin-bottom: 4px;">
+              ⏳ {{ "%.1f"|format(progress) }}%
+            </div>
+            <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+              <div style="height: 100%; width: {{ progress }}%; background: linear-gradient(90deg, #4a9eff 0%, #2979ff 100%); border-radius: 3px;"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-family: monospace; font-size: 0.85em; color: #ccc; margin-top: 6px;">
+              <span>▶️ {{ session.current_time_formatted }}</span>
+              <span>⏱️ {{ session.total_duration_formatted }}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.75em; color: #666; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
+              <span>🎙️ {{ session.narrator if session.narrator else 'Narrator not specified' }}</span>
+              <span>👤 {{ session.username if session.username else 'User' }}</span>
+            </div>
+          </div>
+        </div>
+      </div> {% else %} <div style="padding: 20px; text-align: center; color:
+      #888;">
+        No active audiobooks
+      </div> {% endif %}
+  - type: markdown
+    content: >
+      {% if states('sensor.audiobookshelf_current_sessions')|int > 0 and
+      states.sensor.audiobookshelf_current_sessions.attributes.active_sessions
+      %} {% set session =
+      states.sensor.audiobookshelf_current_sessions.attributes.active_sessions[1]
+      %} {% set progress = session.progress_percentage|float %}
+
+      <div style="display: flex; align-items: center; gap: 20px; padding: 16px;
+      background: linear-gradient(135deg, rgba(40,40,50,0.95) 0%,
+      rgba(30,30,40,0.95) 100%); border-radius: 16px; border: 1px solid
+      rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.3);">
+        <div>
+          <img src="{{ session.cover_url }}"
+               alt="Cover: {{ session.title }}"
+               style="width: 140px; height: 140px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 20px rgba(0,0,0,0.4);">
+        </div>
+        <div style="flex: 1;">
+          <div style="font-size: 1.3em; font-weight: bold; color: #fff; margin-bottom: 6px; line-height: 1.2;">
+            📖 {{ session.title }}
+          </div>
+          <div style="font-size: 1em; color: #aaa; margin-bottom: 4px;">
+            ✍️ {{ session.author }}
+          </div>
+      {% if session.series and session.series|trim %} <div style="font-size:
+      0.9em; color: #888; margin-bottom: 12px;">
+        📚 {{ session.series }}
+      </div> {% endif %}
+          <div style="margin-top: 20px;">
+            <div style="font-size: 0.9em; font-weight: bold; color: #4a9eff; margin-bottom: 4px;">
+              ⏳ {{ "%.1f"|format(progress) }}%
+            </div>
+            <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+              <div style="height: 100%; width: {{ progress }}%; background: linear-gradient(90deg, #4a9eff 0%, #2979ff 100%); border-radius: 3px;"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-family: monospace; font-size: 0.85em; color: #ccc; margin-top: 6px;">
+              <span>▶️ {{ session.current_time_formatted }}</span>
+              <span>⏱️ {{ session.total_duration_formatted }}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.75em; color: #666; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
+              <span>🎙️ {{ session.narrator if session.narrator else 'Narrator not specified' }}</span>
+              <span>👤 {{ session.username if session.username else 'User' }}</span>
+            </div>
+          </div>
+        </div>
+      </div> {% else %} <div style="padding: 20px; text-align: center; color:
+      #888;">
+        No active audiobooks
+      </div> {% endif %}
+
+```
+</details>
 
 ## Installation
 
 ### Installation with HACS
 
 1. Make sure you have HACS fully set up (if you don't you can do so [here](https://hacs.xyz/docs/use/))
-2. Open up HACS in you Home Assistant instance and search for "Audiobookshelf" and add it
+2. Add this repository as a custom repository (category Integration), then search for "Audiobookshelf Enhanced" and install it
 3. Restart Home Assistant once it is installed
-4. In the Home Assistant UI go to "Configuration" -> "Integrations" click "+" and search for "Audiobookshelf"
-5. Click on "Audiobookshelf" and proceed to [Configuration](#configuration)
+4. In the Home Assistant UI go to **Settings → Devices & Services → Add Integration** and select **Audiobookshelf Enhanced**
+5. Proceed to [Configuration](#configuration)
 
 ### Manual installation
 
 1. Using the tool of choice open the directory (folder) for your Home Assistant configuration (where you find `configuration.yaml`)
 2. If you do not have a `custom_components` directory (folder) there, you need to create it
-3. Download the `Audiobookshelf_vX.X.X.zip` file from the [latest release](https://github.com/anryru/hass-audiobookshelf-enhanced/releases/latest)
-4. Unzip the folder and place it into `custom_components`
-5. Restart Home Assistant
-6. In the Home Assistant UI go to "Configuration" -> "Integrations" click "+" and search for "Audiobookshelf"
-7. Click on "Audiobookshelf" and proceed to [Configuration](#configuration)
+3. Copy the `custom_components/audiobookshelf_enhanced` directory from this repository into `custom_components`
+4. Restart Home Assistant
+5. In the Home Assistant UI go to **Settings → Devices & Services → Add Integration** and select **Audiobookshelf Enhanced**
+6. Proceed to [Configuration](#configuration)
 
 ## Configuration
 
@@ -138,7 +854,7 @@ Use that key as the `API key` when setting up the integration.
 For more info on what the key can be used for see: https://api.audiobookshelf.org/#introduction
 
 ### Setting up via the UI
-![Config in UI](docs/hass-audiobookshelf-config.png)
+![Config in UI](docs/hass-audiobookshelf-enhanced-config.png)
 
 | Variable        | Description                                                                                               |
 | --------------- | --------------------------------------------------------------------------------------------------------- |
