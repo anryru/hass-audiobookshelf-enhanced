@@ -8,7 +8,7 @@ from homeassistant.const import CONF_SCAN_INTERVAL, Platform
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
 
-VERSION = "v0.6.1"
+VERSION = "v0.6.2"
 DOMAIN = "audiobookshelf-enhanced"
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.UPDATE]
 

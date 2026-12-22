@@ -811,11 +811,13 @@ cards:
 4. В Home Assistant перейдите в Settings → Devices & Services → Add Integration и выберите **Audiobookshelf Enhanced**.
 5. Перейдите к разделу [Конфигурация](#конфигурация).
 
+HACS устанавливает интеграцию в `custom_components/audiobookshelf-enhanced` (домен из manifest содержит дефис). Если старый форк ставился вручную, удалите старую папку `custom_components/audiobookshelf_enhanced` перед перезапуском. Две папки с одинаковым доменом из manifest приводят к тому, что Home Assistant загружает устаревшую копию.
+
 ### Ручная установка
 
 1. Откройте каталог конфигурации Home Assistant (где находится `configuration.yaml`).
 2. Если папки `custom_components` нет, создайте её.
-3. Скопируйте папку `custom_components/audiobookshelf_enhanced` из репозитория в `custom_components`.
+3. Скопируйте папку `custom_components/audiobookshelf_enhanced` из репозитория в `custom_components` и назовите её `audiobookshelf-enhanced` (тот же путь использует HACS).
 4. Перезапустите Home Assistant.
 5. В Home Assistant перейдите в Settings → Devices & Services → Add Integration и выберите **Audiobookshelf Enhanced**.
 6. Перейдите к разделу [Конфигурация](#конфигурация).

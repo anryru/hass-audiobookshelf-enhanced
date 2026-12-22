@@ -103,17 +103,18 @@ It walks every item in every library, so it can take a while on a large server. 
 2. Open up HACS in you Home Assistant instance and search for "Audiobookshelf Enhanced" and add it
 3. Restart Home Assistant once it is installed
 4. In the Home Assistant UI go to "Configuration" -> "Integrations" click "+" and search for "Audiobookshelf Enhanced"
-5. Click on "Audiobookshelf" and proceed to [Configuration](#configuration)
+5. Proceed to [Configuration](#configuration)
+
+HACS installs into `custom_components/audiobookshelf-enhanced`. If you previously installed the old fork manually, delete the old `custom_components/audiobookshelf_enhanced` directory before restarting; two directories with the same manifest domain make Home Assistant load the stale copy.
 
 ### Manual installation
 
 1. Using the tool of choice open the directory (folder) for your Home Assistant configuration (where you find `configuration.yaml`)
 2. If you do not have a `custom_components` directory (folder) there, you need to create it
-3. Download the `Audiobookshelf_vX.X.X.zip` file from the [latest release](https://github.com/anryru/hass-audiobookshelf-enhanced/releases/latest)
-4. Unzip the folder and place it into `custom_components`
-5. Restart Home Assistant
-6. In the Home Assistant UI go to "Configuration" -> "Integrations" click "+" and search for "Audiobookshelf Enhanced"
-7. Click on "Audiobookshelf" and proceed to [Configuration](#configuration)
+3. Copy the `custom_components/audiobookshelf_enhanced` directory from this repository into `custom_components` and name the destination `audiobookshelf-enhanced`
+4. Restart Home Assistant
+5. In the Home Assistant UI go to **Settings → Devices & Services → Add Integration** and select **Audiobookshelf Enhanced**
+6. Proceed to [Configuration](#configuration)
 
 {% endif %}
 

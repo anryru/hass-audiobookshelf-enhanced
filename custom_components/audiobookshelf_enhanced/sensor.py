@@ -16,15 +16,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from custom_components.audiobookshelf_enhanced import (
-    AudiobookshelfConfigEntry,
-    clean_config,
-)
-from custom_components.audiobookshelf_enhanced.audiobook_shelf_data_update_coordinator import (  # noqa: E501
-    AudiobookShelfDataUpdateCoordinator,
-)
-from custom_components.audiobookshelf_enhanced.catalog import BookSummary
-from custom_components.audiobookshelf_enhanced.entity import device_info_for
+from . import AudiobookshelfConfigEntry, clean_config
+from .audiobook_shelf_data_update_coordinator import AudiobookShelfDataUpdateCoordinator
+from .catalog import BookSummary
+from .entity import device_info_for
 
 _LOGGER = getLogger(__name__)
 

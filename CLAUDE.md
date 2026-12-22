@@ -299,10 +299,17 @@ byte for byte, which is deliberate — it is far easier to verify than a reforma
 trailing `_None_None` segments are invisible to users.
 
 This Enhanced fork deliberately keeps `DOMAIN = "audiobookshelf-enhanced"` and the
-`custom_components/audiobookshelf_enhanced` directory so the old fork's config entry is
-found in place. The v1→v2 migration is what re-keys that fork's URL-based entity unique IDs.
-New catalog entities use `entry_id_author_<slug>` and `entry_id_series_<slug>`, matching the
-migrated old keys so they are adopted instead of recreated.
+`custom_components/audiobookshelf_enhanced` repository directory. The v1→v2 migration is what
+re-keys the old fork's URL-based entity unique IDs. New catalog entities use
+`entry_id_author_<slug>` and `entry_id_series_<slug>`, matching the migrated old keys so they
+are adopted instead of recreated.
+
+HACS installs an integration into `custom_components/<manifest domain>`, so on disk this
+component lives in `custom_components/audiobookshelf-enhanced` (with a hyphen), not in the
+repository's `audiobookshelf_enhanced` directory. Every import inside the component must
+therefore be relative; `tests/test_package_layout.py` enforces this. Never leave both
+directories installed: they carry the same manifest domain and Home Assistant will load
+whichever one wins the scan, often the old copy.
 
 ### Verifying a migration against a real instance
 
