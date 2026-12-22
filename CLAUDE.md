@@ -147,8 +147,11 @@ for platform setup is already in `coordinator.data`; the listener in `sensor.py`
 and series entities as new names appear and leaves removed ones unavailable.
 
 Covers are cached under `<config>/www/images/abs_covers` with the filename
-`md5(coverPath)` plus the original extension. The cache scans existing files once per
-coordinator instance, downloads only files that are missing, and reuses them across restarts.
+`md5(coverPath)` plus the original extension. Cover downloads run as a background task
+queued after each poll: awaiting them in `_async_update_data` made Home Assistant's
+bootstrap cancel the entry after its setup timeout on a large first poll. The cache scans
+existing files once per coordinator instance, downloads only files that are missing, and
+reuses them across restarts.
 That naming deliberately matches the original Enhanced fork so its cache can be reused.
 Files are not pruned; remove an old file to force that cover to be downloaded again. The
 `/local/...` URLs in sensor attributes depend on Home Assistant serving the `www` directory.

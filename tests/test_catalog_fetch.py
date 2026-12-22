@@ -10,7 +10,10 @@ from aioaudiobookshelf.schema.library import LibraryMediaType
 
 from custom_components.audiobookshelf_enhanced.audiobook_shelf_data_update_coordinator import (  # noqa: E501
     AudiobookShelfDataUpdateCoordinator,
+    OpenSessionsResponse,
 )
+from custom_components.audiobookshelf_enhanced.catalog import Catalog
+from custom_components.audiobookshelf_enhanced.cover_cache import CoverRequest
 
 
 def _items_payload(
@@ -87,11 +90,13 @@ def _coordinator() -> AudiobookShelfDataUpdateCoordinator:
     )
     cover_cache.ensure_cached = AsyncMock()
     coordinator._cover_cache = cover_cache  # noqa: SLF001
+    coordinator._cover_task = None  # noqa: SLF001
+    coordinator._pending_cover_requests = []  # noqa: SLF001
     return coordinator
 
 
 def test_catalog_uses_one_items_request_per_book_library() -> None:
-    """Fetch every library once, every progress record once, then cache covers."""
+    """Fetch every library and progress record once, then return cover work."""
     coordinator = _coordinator()
     coordinator.libraries = cast(
         "list[Any]",
@@ -143,7 +148,7 @@ def test_catalog_uses_one_items_request_per_book_library() -> None:
         library_item_id="session-item",
         cover_path="/session/cover.jpg",
     )
-    catalog = asyncio.run(coordinator.library_catalog([session]))
+    catalog, cover_requests = asyncio.run(coordinator.library_catalog([session]))
 
     assert calls == [
         ("api/libraries/lib-1/items", {"minified": 1}),
@@ -156,10 +161,93 @@ def test_catalog_uses_one_items_request_per_book_library() -> None:
         "/local/covers//metadata/items/item-1/cover.jpg"
     )
 
-    cover_cache = cast("MagicMock", coordinator._cover_cache)  # noqa: SLF001
-    cover_requests = cover_cache.ensure_cached.await_args.args[0]
     assert {request.cover_path for request in cover_requests} == {
         "/metadata/items/item-1/cover.jpg",
         "/metadata/items/item-2/cover.jpg",
         "/session/cover.jpg",
     }
+    cover_cache = cast("MagicMock", coordinator._cover_cache)  # noqa: SLF001
+    cover_cache.ensure_cached.assert_not_awaited()
+
+
+def test_cover_downloads_are_scheduled_in_background() -> None:
+    """Cover work must not hold the poll or Home Assistant setup open."""
+    coordinator = _coordinator()
+    cover_cache = cast("MagicMock", coordinator._cover_cache)  # noqa: SLF001
+    hass = cast("Any", coordinator.hass)
+    hass.async_create_background_task.side_effect = lambda target, _name: (
+        asyncio.create_task(target)
+    )
+
+    async def _exercise() -> None:
+        started = asyncio.Event()
+        finish = asyncio.Event()
+
+        async def _ensure(requests: Any) -> None:  # noqa: ARG001
+            started.set()
+            await finish.wait()
+
+        cover_cache.ensure_cached = AsyncMock(side_effect=_ensure)
+        coordinator._queue_covers(  # noqa: SLF001
+            [CoverRequest("item-1", "/metadata/items/item-1/cover.jpg")]
+        )
+        await started.wait()
+        assert coordinator._cover_task is not None  # noqa: SLF001
+        assert not coordinator._cover_task.done()  # noqa: SLF001
+        finish.set()
+        await coordinator._cover_task  # noqa: SLF001
+
+    asyncio.run(_exercise())
+
+    assert coordinator._cover_task is None  # noqa: SLF001
+    cover_cache.ensure_cached.assert_awaited_once()
+
+
+def test_poll_returns_without_waiting_for_cover_downloads() -> None:
+    """A first refresh that has covers to fetch still finishes immediately."""
+    coordinator = _coordinator()
+    coordinator.count_users = AsyncMock(  # type: ignore[method-assign]
+        return_value=1
+    )
+    coordinator.count_users_online = AsyncMock(  # type: ignore[method-assign]
+        return_value=1
+    )
+    coordinator.open_sessions = AsyncMock(  # type: ignore[method-assign]
+        return_value=OpenSessionsResponse(sessions=[])
+    )
+    coordinator.count_auth_sessions = AsyncMock(  # type: ignore[method-assign]
+        return_value=None
+    )
+    coordinator.library_stats = AsyncMock(  # type: ignore[method-assign]
+        return_value={}
+    )
+    coordinator.library_catalog = AsyncMock(  # type: ignore[method-assign]
+        return_value=(
+            Catalog(authors={}, series={}, by_id={}),
+            [CoverRequest("item-1", "/metadata/items/item-1/cover.jpg")],
+        )
+    )
+    hass = cast("Any", coordinator.hass)
+    hass.async_create_background_task.side_effect = lambda target, _name: (
+        asyncio.create_task(target)
+    )
+    cover_cache = cast("MagicMock", coordinator._cover_cache)  # noqa: SLF001
+
+    async def _exercise() -> None:
+        started = asyncio.Event()
+        finish = asyncio.Event()
+
+        async def _ensure(requests: Any) -> None:  # noqa: ARG001
+            started.set()
+            await finish.wait()
+
+        cover_cache.ensure_cached = AsyncMock(side_effect=_ensure)
+        data = await coordinator._async_update_data()  # noqa: SLF001
+        assert data["authors"] == {}
+        await started.wait()
+        assert coordinator._cover_task is not None  # noqa: SLF001
+        assert not coordinator._cover_task.done()  # noqa: SLF001
+        finish.set()
+        await coordinator._cover_task  # noqa: SLF001
+
+    asyncio.run(_exercise())

@@ -68,7 +68,9 @@ comma cannot be distinguished from multiple names.
 The `cover_url` attributes point at
 `/local/images/abs_covers/<hash>.<extension>`. The integration downloads each
 cover once into `<config>/www/images/abs_covers` and reuses the file on later
-polls and after restarts; only covers that do not exist yet are fetched. This
+polls and after restarts; only covers that do not exist yet are fetched. Cover
+downloads run in the background, so setup and polls are never held open waiting
+for image files; on the first run the files appear as the task progresses. This
 is also the filename scheme the original Enhanced fork used, so its existing
 cache is reused. Covers are not removed automatically. Delete a file to force
 it to be downloaded again, for example after replacing a cover whose path did

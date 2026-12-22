@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from logging import getLogger
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from aioaudiobookshelf import (
     AdminClient,
@@ -126,6 +126,8 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
         self.libraries: list[Library] = []
         self.server_version: str | None = None
         self.user_names: dict[str, str] = {}
+        self._cover_task: Any = None
+        self._pending_cover_requests: list[CoverRequest] = []
 
         super().__init__(
             hass,
@@ -232,8 +234,10 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
             )
         return self._cover_cache
 
-    async def library_catalog(self, sessions: list[PlaybackSession]) -> Catalog:
-        """Fetch all books once and cache any covers not already on disk."""
+    async def library_catalog(
+        self, sessions: list[PlaybackSession]
+    ) -> tuple[Catalog, list[CoverRequest]]:
+        """Fetch all books once and return the covers that should be cached."""
         client = await self.get_client()
         items: list[LibraryItemMinifiedBook] = []
         for library in self.libraries:
@@ -275,8 +279,42 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
             for session in sessions
             if session.cover_path and session.library_item_id not in catalog_cover_ids
         )
-        await cache.ensure_cached(cover_requests)
-        return catalog
+        return catalog, cover_requests
+
+    def _queue_covers(self, cover_requests: list[CoverRequest]) -> None:
+        """
+        Queue cover downloads without blocking the current poll or setup.
+
+        On the first poll a large library can have hundreds of covers. Awaiting
+        them here made Home Assistant wait for the whole integration setup to
+        finish before finishing startup; the sensor values do not need the
+        image files to be written. The dashboard URLs stay valid either way,
+        and the files appear as the background task progresses.
+        """
+        if not cover_requests:
+            return
+        self._pending_cover_requests.extend(cover_requests)
+        if self._cover_task is None or self._cover_task.done():
+            self._cover_task = self.hass.async_create_background_task(
+                self._run_cover_downloads(), "audiobookshelf cover cache"
+            )
+
+    async def _run_cover_downloads(self) -> None:
+        """Drain queued covers, including ones queued while downloading."""
+        try:
+            while self._pending_cover_requests:
+                requests = self._pending_cover_requests
+                self._pending_cover_requests = []
+                await self.cover_cache.ensure_cached(requests)
+        finally:
+            self._cover_task = None
+
+    def cancel_cover_downloads(self) -> None:
+        """Stop the background cover task when the entry unloads."""
+        if self._cover_task is not None:
+            self._cover_task.cancel()
+            self._cover_task = None
+        self._pending_cover_requests.clear()
 
     def session_summaries(
         self, sessions: list[PlaybackSession], catalog: Catalog
@@ -313,7 +351,8 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
             step = "library stats"
             library_stats = await self.library_stats()
             step = "library catalog"
-            catalog = await self.library_catalog(open_sessions.sessions)
+            catalog, cover_requests = await self.library_catalog(open_sessions.sessions)
+            self._queue_covers(cover_requests)
         except BadUserError as err:
             msg = "The Audiobookshelf API key must belong to an admin user"
             raise ConfigEntryAuthFailed(msg) from err
