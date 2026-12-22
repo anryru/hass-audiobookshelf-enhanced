@@ -4,7 +4,7 @@ from typing import Any
 
 from homeassistant.const import CONF_API_KEY, CONF_SCAN_INTERVAL, CONF_URL
 
-from custom_components.audiobookshelf.config_flow import validate_config
+from custom_components.audiobookshelf_enhanced.config_flow import validate_config
 
 VALID: dict[str, Any] = {
     CONF_URL: "http://localhost:13378",

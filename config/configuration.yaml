@@ -9,4 +9,4 @@ homeassistant:
 logger:
   default: info
   logs:
-    custom_components.audiobookshelf: debug
+    custom_components.audiobookshelf_enhanced: debug

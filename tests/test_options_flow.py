@@ -8,11 +8,11 @@ import pytest
 import voluptuous as vol
 from homeassistant.const import CONF_SCAN_INTERVAL
 
-from custom_components.audiobookshelf.config_flow import (
+from custom_components.audiobookshelf_enhanced.config_flow import (
     SCAN_INTERVAL_SELECTOR,
     AudiobookshelfOptionsFlow,
 )
-from custom_components.audiobookshelf.const import (
+from custom_components.audiobookshelf_enhanced.const import (
     DEFAULT_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
     scan_interval_for,

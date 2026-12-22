@@ -10,16 +10,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from custom_components.audiobookshelf import AudiobookshelfConfigEntry
-from custom_components.audiobookshelf.audiobook_shelf_data_update_coordinator import (
+from custom_components.audiobookshelf_enhanced import AudiobookshelfConfigEntry
+from custom_components.audiobookshelf_enhanced.audiobook_shelf_data_update_coordinator import (  # noqa: E501
     AudiobookShelfDataUpdateCoordinator,
 )
-from custom_components.audiobookshelf.const import (
+from custom_components.audiobookshelf_enhanced.const import (
     GITHUB_LATEST_RELEASE_URL,
     REQUEST_TIMEOUT,
     check_for_updates_for,
 )
-from custom_components.audiobookshelf.entity import device_info_for
+from custom_components.audiobookshelf_enhanced.entity import device_info_for
 
 _LOGGER = getLogger(__name__)
 

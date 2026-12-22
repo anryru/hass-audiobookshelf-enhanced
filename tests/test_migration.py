@@ -7,8 +7,8 @@ from unittest.mock import MagicMock, patch
 
 from homeassistant.const import CONF_URL
 
-import custom_components.audiobookshelf as integration
-from custom_components.audiobookshelf.const import DOMAIN
+import custom_components.audiobookshelf_enhanced as integration
+from custom_components.audiobookshelf_enhanced.const import DOMAIN
 
 URL = "http://abs.local:13378"
 
@@ -73,6 +73,25 @@ def test_library_unique_ids_keep_their_suffix() -> None:
         "sensor.stub_0",
         new_unique_id="entry-1_library_stats_lib-1_total_size",
     )
+
+
+def test_enhanced_fork_sensor_keys_survive_the_upgrade() -> None:
+    """The fork's author, series and session entities keep their registry rows."""
+    unique_ids = [
+        f"{URL}_author_frank_herbert",
+        f"{URL}_series_dune",
+        f"{URL}_current_sessions",
+    ]
+    outcome = _migrate(_entry(), unique_ids)
+
+    assert outcome["entities"].call_count == 3
+    for index, suffix in enumerate(
+        ("author_frank_herbert", "series_dune", "current_sessions")
+    ):
+        outcome["entities"].assert_any_call(
+            f"sensor.stub_{index}",
+            new_unique_id=f"entry-1_{suffix}",
+        )
 
 
 def test_unrecognised_unique_ids_are_left_alone() -> None:

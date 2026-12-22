@@ -4,6 +4,7 @@ import time
 from dataclasses import dataclass
 from datetime import timedelta
 from logging import getLogger
+from pathlib import Path
 from typing import Annotated
 
 from aioaudiobookshelf import (
@@ -18,7 +19,12 @@ from aioaudiobookshelf.exceptions import (
     NotFoundError,
 )
 from aioaudiobookshelf.schema import _BaseModel
-from aioaudiobookshelf.schema.library import Library
+from aioaudiobookshelf.schema.calls_library import LibraryItemsMinifiedResponse
+from aioaudiobookshelf.schema.library import (
+    Library,
+    LibraryItemMinifiedBook,
+    LibraryMediaType,
+)
 from aioaudiobookshelf.schema.session import PlaybackSession
 from aioaudiobookshelf.schema.user import _UserBase
 from aiohttp import ClientError
@@ -29,7 +35,10 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from mashumaro.types import Alias
 
+from .catalog import Catalog, build_catalog
 from .const import REQUEST_TIMEOUT
+from .cover_cache import CoverCache, CoverRequest
+from .sessions import build_session_summary
 
 _LOGGER = getLogger(__name__)
 
@@ -100,6 +109,7 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
     """Class to manage fetching Audiobookshelf data from the API."""
 
     _client: AdminClient | None = None
+    _cover_cache: CoverCache | None = None
     api_url: str = ""
 
     def __init__(
@@ -115,6 +125,7 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
         self.token = token
         self.libraries: list[Library] = []
         self.server_version: str | None = None
+        self.user_names: dict[str, str] = {}
 
         super().__init__(
             hass,
@@ -166,6 +177,9 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
         client = await self.get_client()
         response = await client._get("api/users")  # noqa: SLF001
         users = response_cls.from_json(response).users
+        # The same response also supplies usernames for the current-sessions
+        # sensor. Keeping it here avoids a second /api/users call per poll.
+        self.user_names = {user.id_: user.username for user in users}
         return len(users)
 
     async def open_sessions(self) -> OpenSessionsResponse:
@@ -206,6 +220,85 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
         self.libraries = libraries
         return stats
 
+    @property
+    def cover_cache(self) -> CoverCache:
+        """Return the cover cache used by the catalog sensors."""
+        if self._cover_cache is None:
+            self._cover_cache = CoverCache(
+                self.hass,
+                root=Path(self.hass.config.path("www", "images", "abs_covers")),
+                base_url=self.api_url,
+                token=self.token,
+            )
+        return self._cover_cache
+
+    async def library_catalog(self, sessions: list[PlaybackSession]) -> Catalog:
+        """Fetch all books once and cache any covers not already on disk."""
+        client = await self.get_client()
+        items: list[LibraryItemMinifiedBook] = []
+        for library in self.libraries:
+            if library.media_type is not LibraryMediaType.BOOK:
+                continue
+            response = await client._get(  # noqa: SLF001
+                f"api/libraries/{library.id_}/items", {"minified": 1}
+            )
+            parsed = LibraryItemsMinifiedResponse.from_json(response)
+            items.extend(
+                item
+                for item in parsed.results
+                if isinstance(item, LibraryItemMinifiedBook)
+            )
+
+        # One /api/me response carries every progress record. The old
+        # implementation asked /api/me/progress/{id} once per book, turning
+        # each poll into hundreds of requests on a medium-sized library.
+        user = await client.get_my_user()
+        progress_seconds = {
+            progress.library_item_id: progress.current_time
+            for progress in user.media_progress
+            if progress.episode_id is None and progress.current_time is not None
+        }
+
+        cache = self.cover_cache
+        catalog = build_catalog(items, progress_seconds, cache.local_url)
+        cover_requests = [
+            CoverRequest(item.id_, item.media.cover_path)
+            for item in items
+            if item.media.cover_path
+        ]
+        # A book session's cover is usually the same file already requested
+        # above. Only fetch a session cover separately when the item was not
+        # in the book catalog, such as a podcast episode.
+        catalog_cover_ids = {item.id_ for item in items if item.media.cover_path}
+        cover_requests.extend(
+            CoverRequest(session.library_item_id, session.cover_path)
+            for session in sessions
+            if session.cover_path and session.library_item_id not in catalog_cover_ids
+        )
+        await cache.ensure_cached(cover_requests)
+        return catalog
+
+    def session_summaries(
+        self, sessions: list[PlaybackSession], catalog: Catalog
+    ) -> list[dict]:
+        """Build the attributes for the current-sessions sensor."""
+        summaries = []
+        for session in sessions:
+            book = catalog.by_id.get(session.library_item_id)
+            cover_url = (
+                book.cover_url
+                if book is not None and book.cover_url
+                else self.cover_cache.local_url(session.cover_path)
+            )
+            summaries.append(
+                build_session_summary(
+                    session,
+                    self.user_names.get(session.user_id, "Unknown"),
+                    cover_url,
+                )
+            )
+        return summaries
+
     async def _async_update_data(self) -> dict:
         """Fetch data from API endpoint."""
         step = "users"
@@ -219,6 +312,8 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
             count_auth_sessions = await self.count_auth_sessions()
             step = "library stats"
             library_stats = await self.library_stats()
+            step = "library catalog"
+            catalog = await self.library_catalog(open_sessions.sessions)
         except BadUserError as err:
             msg = "The Audiobookshelf API key must belong to an admin user"
             raise ConfigEntryAuthFailed(msg) from err
@@ -245,6 +340,22 @@ class AudiobookShelfDataUpdateCoordinator(DataUpdateCoordinator):
                 "count_auth_sessions": count_auth_sessions,
                 "library_stats": library_stats,
                 "count_libraries": len(library_stats),
+                "authors": catalog.authors,
+                "series": catalog.series,
+                "current_sessions": self.session_summaries(
+                    open_sessions.sessions, catalog
+                ),
             }
-            _LOGGER.debug("Fetched Audiobookshelf data: %s", data)
+            # The catalog can hold hundreds of books; logging the whole data
+            # dict here would flood the log on every poll.
+            _LOGGER.debug(
+                "Fetched Audiobookshelf data: users=%s, online=%s, "
+                "open_sessions=%s, libraries=%s, authors=%s, series=%s",
+                count_users,
+                count_users_online,
+                len(open_sessions.sessions),
+                len(library_stats),
+                len(catalog.authors),
+                len(catalog.series),
+            )
             return data

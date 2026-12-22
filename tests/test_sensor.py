@@ -4,15 +4,18 @@ import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 from unittest.mock import MagicMock, patch
 
 from homeassistant.helpers.device_registry import DeviceEntryType
 
-from custom_components.audiobookshelf import sensor as sensor_module
-from custom_components.audiobookshelf.const import DOMAIN
-from custom_components.audiobookshelf.sensor import (
+from custom_components.audiobookshelf_enhanced import sensor as sensor_module
+from custom_components.audiobookshelf_enhanced.catalog import BookSummary
+from custom_components.audiobookshelf_enhanced.const import DOMAIN
+from custom_components.audiobookshelf_enhanced.sensor import (
     SENSOR_DESCRIPTIONS,
+    AudiobookShelfCatalogSensor,
+    AudiobookShelfCurrentSessionsSensor,
     AudiobookShelfSensor,
     AudiobookShelfSensorEntityDescription,
 )
@@ -22,6 +25,7 @@ if TYPE_CHECKING:
 
 # Built per library at runtime, so they are not in SENSOR_DESCRIPTIONS.
 LIBRARY_TRANSLATION_KEYS = ("library_size", "library_items", "library_duration")
+CATALOG_TRANSLATION_KEYS = ("author_books", "series_books")
 
 LIBRARY_SENSOR = AudiobookShelfSensorEntityDescription(
     key="library_stats",
@@ -121,7 +125,9 @@ def test_sw_version_absent_before_the_first_client_is_built() -> None:
     assert sensor.device_info["sw_version"] is None
 
 
-def _setup_platform(libraries: list[Any]) -> tuple[Any, list[Any], list[Any]]:
+def _setup_platform(
+    libraries: list[Any], data: dict[str, Any] | None = None
+) -> tuple[Any, list[Any], list[Any]]:
     """Run the platform setup and return the coordinator, listeners and entities."""
     listeners: list[Any] = []
     entities: list[Any] = []
@@ -134,6 +140,7 @@ def _setup_platform(libraries: list[Any]) -> tuple[Any, list[Any], list[Any]]:
     coordinator = MagicMock()
     coordinator.api_url = "http://abs.local:13378"
     coordinator.libraries = libraries
+    coordinator.data = data if data is not None else {}
     coordinator.async_add_listener = _add_listener
 
     entry = MagicMock()
@@ -150,10 +157,10 @@ def _setup_platform(libraries: list[Any]) -> tuple[Any, list[Any], list[Any]]:
 
 
 def test_libraries_present_at_setup_get_sensors() -> None:
-    """Six global sensors plus three for the one library."""
+    """Six global sensors plus current sessions and three for the library."""
     _, _, entities = _setup_platform([SimpleNamespace(id_="lib-1", name="Books")])
 
-    assert len(entities) == len(SENSOR_DESCRIPTIONS) + 3
+    assert len(entities) == len(SENSOR_DESCRIPTIONS) + 3 + 1
 
 
 def test_library_added_later_does_not_need_a_reload() -> None:
@@ -207,6 +214,8 @@ def test_every_translation_key_has_a_name() -> None:
     assert all(key is not None for key in keys)
     assert set(keys) <= set(names)
     assert set(LIBRARY_TRANSLATION_KEYS) <= set(names)
+    assert set(CATALOG_TRANSLATION_KEYS) <= set(names)
+    assert "current_sessions" in names
 
 
 def test_library_names_carry_the_placeholder() -> None:
@@ -217,6 +226,14 @@ def test_library_names_carry_the_placeholder() -> None:
         assert "{library}" in names[key]["name"]
 
 
+def test_catalog_names_carry_their_placeholders() -> None:
+    """Author and series names must be unique per sensor."""
+    names = _entity_translations()
+
+    assert "{author}" in names["author_books"]["name"]
+    assert "{series}" in names["series_books"]["name"]
+
+
 def test_none_value_stays_none() -> None:
     """count_auth_sessions is None on pre-2.36.0 servers and must stay unknown."""
     sensor = _sensor(
@@ -224,3 +241,125 @@ def test_none_value_stays_none() -> None:
         {"count_auth_sessions": None},
     )
     assert sensor.native_value is None
+
+
+BOOK = BookSummary(
+    book_id="item-1",
+    title="Dune",
+    author="Frank Herbert",
+    narrator="Scott Brick",
+    series="Dune",
+    cover_url="/local/images/abs_covers/dune.jpg",
+    duration_minutes=60,
+    progress_minutes=30,
+)
+
+
+def _catalog_sensor(
+    kind: Literal["author", "series"], data: dict[str, Any]
+) -> AudiobookShelfCatalogSensor:
+    """Build an author or series sensor over a coordinator's data."""
+    coordinator = MagicMock()
+    coordinator.data = data
+    coordinator.last_update_success = True
+    entry = MagicMock()
+    entry.entry_id = "entry-1"
+    return AudiobookShelfCatalogSensor(
+        coordinator, entry, kind=kind, name="Frank Herbert"
+    )
+
+
+def test_author_sensor_exposes_its_books() -> None:
+    """The state is a count and the attributes carry the book list."""
+    data = {"authors": {"Frank Herbert": [BOOK]}}
+    sensor = _catalog_sensor("author", data)
+
+    assert sensor.native_value == 1
+    assert sensor.unique_id == "entry-1_author_frank_herbert"
+    assert sensor.translation_key == "author_books"
+    attributes = sensor.extra_state_attributes
+    assert attributes is not None
+    assert attributes["author_name"] == "Frank Herbert"
+    assert attributes["books"] == [BOOK.as_dict()]
+
+
+def test_removed_author_becomes_unavailable() -> None:
+    """Deleting a book can remove an author without removing the entity."""
+    data = {"authors": {"Frank Herbert": [BOOK]}}
+    sensor = _catalog_sensor("author", data)
+    assert sensor.available is True
+
+    del data["authors"]["Frank Herbert"]
+
+    assert sensor.available is False
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes is None
+
+
+def test_authors_and_series_present_at_setup_get_sensors() -> None:
+    """Each current author and series gets its own entity at platform setup."""
+    data = {
+        "authors": {"Frank Herbert": [BOOK]},
+        "series": {"Dune": [BOOK]},
+    }
+    _, _, entities = _setup_platform([], data)
+
+    catalog_entities = [
+        entity for entity in entities if isinstance(entity, AudiobookShelfCatalogSensor)
+    ]
+    assert {entity.unique_id for entity in catalog_entities} == {
+        "entry-1_author_frank_herbert",
+        "entry-1_series_dune",
+    }
+
+
+def test_new_author_is_added_without_a_reload() -> None:
+    """The listener runs after every poll and must add newly seen groups."""
+    data: dict[str, Any] = {
+        "authors": {"Frank Herbert": [BOOK]},
+        "series": {},
+    }
+    coordinator, listeners, entities = _setup_platform([], data)
+    before = len(entities)
+
+    data["authors"]["Kevin J. Anderson"] = [BOOK]
+    for listener in listeners:
+        listener()
+
+    assert len(entities) == before + 1
+    assert entities[-1].unique_id == "entry-1_author_kevin_j__anderson"
+    assert coordinator.data is data
+
+
+def test_unchanged_authors_are_not_added_twice() -> None:
+    """The poll listener has to remain idempotent for catalog entities too."""
+    data = {"authors": {"Frank Herbert": [BOOK]}, "series": {}}
+    _, listeners, entities = _setup_platform([], data)
+    before = len(entities)
+
+    for _ in range(3):
+        for listener in listeners:
+            listener()
+
+    assert len(entities) == before
+
+
+def test_current_sessions_sensor_exposes_its_list() -> None:
+    """The sensor state is the count and attributes hold formatted sessions."""
+    sessions = [
+        {"username": "alice", "title": "Dune"},
+        {"username": "bob", "title": "The Expanse"},
+    ]
+    coordinator = MagicMock()
+    coordinator.data = {"current_sessions": sessions}
+    coordinator.last_update_success = True
+    entry = MagicMock()
+    entry.entry_id = "entry-1"
+    sensor = AudiobookShelfCurrentSessionsSensor(coordinator, entry)
+
+    assert sensor.native_value == 2
+    assert sensor.unique_id == "entry-1_current_sessions"
+    assert sensor.translation_key == "current_sessions"
+    attributes = sensor.extra_state_attributes
+    assert attributes["active_sessions"] == sessions
+    assert attributes["session_count"] == 2

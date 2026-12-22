@@ -122,7 +122,7 @@ class AudiobookshelfConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
 
             return self.async_create_entry(
-                title="Audiobookshelf",
+                title="Audiobookshelf Enhanced",
                 data={
                     CONF_URL: user_input[CONF_URL],
                     CONF_API_KEY: user_input[CONF_API_KEY],

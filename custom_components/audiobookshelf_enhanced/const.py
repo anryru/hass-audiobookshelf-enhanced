@@ -8,19 +8,20 @@ from homeassistant.const import CONF_SCAN_INTERVAL, Platform
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
 
-VERSION = "v0.5.0"
-DOMAIN = "audiobookshelf"
+VERSION = "v0.6.0"
+DOMAIN = "audiobookshelf-enhanced"
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.UPDATE]
 
 DEFAULT_SCAN_INTERVAL = 300
-# A poll costs one request per library plus five more, so a very short
-# interval is a way to hammer your own server by accident.
+# A poll costs two requests per library plus six more (cover images are only
+# downloaded once), so a very short interval is still a way to hammer your own
+# server by accident.
 MIN_SCAN_INTERVAL = 30
 
-# aiohttp defaults to a five minute total timeout per request. A single poll
-# issues five requests plus one per library, so a server that accepts
-# connections but stops responding can hold a poll open for far longer than
-# the scan interval, with no error and no sign of staleness.
+# aiohttp defaults to a five minute total timeout per request. A poll issues
+# several requests, so a server that accepts connections but stops responding
+# can hold a poll open for far longer than the scan interval, with no error
+# and no sign of staleness.
 REQUEST_TIMEOUT = ClientTimeout(total=30)
 
 # Audiobookshelf exposes no update-check endpoint of its own - all 112

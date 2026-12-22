@@ -13,7 +13,7 @@ from aioaudiobookshelf.schema.library import LibraryItemMinifiedBook
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from custom_components.audiobookshelf.services import (
+from custom_components.audiobookshelf_enhanced.services import (
     SERVICE_ATTRIBUTE_SERIES_NAME,
     SERVICE_REMOVE_PROGRESS,
     SERVICE_SCHEMAS,

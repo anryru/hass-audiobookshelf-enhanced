@@ -7,10 +7,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aioaudiobookshelf.exceptions import ApiError, NotFoundError, TokenIsMissingError
+from aioaudiobookshelf.schema.library import LibraryMediaType
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from custom_components.audiobookshelf.audiobook_shelf_data_update_coordinator import (
+from custom_components.audiobookshelf_enhanced.audiobook_shelf_data_update_coordinator import (  # noqa: E501
     AudiobookShelfDataUpdateCoordinator,
 )
 
@@ -18,6 +19,7 @@ LIBRARY_STATS = (
     b'{"totalAuthors": 1, "totalGenres": 3, "totalItems": 12, "totalSize": 1024,'
     b' "totalDuration": 60.5, "numAudioTracks": 40}'
 )
+LIBRARY_ITEMS = b'{"total": 0, "limit": 0, "page": 0, "results": []}'
 OPEN_SESSIONS = b'{"sessions": []}'
 USERS = b'{"users": []}'
 USERS_ONLINE = b'{"usersOnline": []}'
@@ -35,6 +37,10 @@ def _coordinator() -> AudiobookShelfDataUpdateCoordinator:
     coordinator.api_url = "http://abs"
     coordinator.token = "api-key"  # noqa: S105
     coordinator.libraries = []
+    coordinator.hass = MagicMock()
+    coordinator._cover_cache = MagicMock()  # noqa: SLF001
+    coordinator._cover_cache.local_url.return_value = None  # noqa: SLF001
+    coordinator._cover_cache.ensure_cached = AsyncMock()  # noqa: SLF001
     return coordinator
 
 
@@ -42,7 +48,7 @@ def _with_client(responses: dict[str, Any]) -> AudiobookShelfDataUpdateCoordinat
     """Return a coordinator whose client answers endpoints from a mapping."""
     coordinator = _coordinator()
 
-    async def _get(endpoint: str) -> Any:
+    async def _get(endpoint: str, params: Any = None) -> Any:  # noqa: ARG001
         """Return the mapped response, raising it instead if it is an exception."""
         response = responses[endpoint]
         if isinstance(response, Exception):
@@ -54,8 +60,15 @@ def _with_client(responses: dict[str, Any]) -> AudiobookShelfDataUpdateCoordinat
     # SimpleNamespace rather than MagicMock: "name" is a reserved constructor
     # argument on Mock and would not read back as an attribute.
     client.get_all_libraries = AsyncMock(
-        return_value=[SimpleNamespace(id_="lib-1", name="Books")]
+        return_value=[
+            SimpleNamespace(
+                id_="lib-1",
+                name="Books",
+                media_type=LibraryMediaType.BOOK,
+            )
+        ]
     )
+    client.get_my_user = AsyncMock(return_value=SimpleNamespace(media_progress=[]))
     coordinator.get_client = AsyncMock(return_value=client)  # type: ignore[method-assign]
     return coordinator
 
@@ -68,6 +81,7 @@ def _endpoints(**overrides: Any) -> dict[str, Any]:
         "api/sessions/open": OPEN_SESSIONS,
         "api/me/sessions": AUTH_SESSIONS,
         "api/libraries/lib-1/stats": LIBRARY_STATS,
+        "api/libraries/lib-1/items": LIBRARY_ITEMS,
     }
     endpoints.update(overrides)
     return endpoints
@@ -79,6 +93,9 @@ def test_happy_path_derives_count_libraries() -> None:
     data = asyncio.run(coordinator._async_update_data())  # noqa: SLF001
     assert data["count_libraries"] == 1
     assert data["count_auth_sessions"] == 2
+    assert data["authors"] == {}
+    assert data["series"] == {}
+    assert data["current_sessions"] == []
     assert coordinator.libraries[0].name == "Books"
 
 

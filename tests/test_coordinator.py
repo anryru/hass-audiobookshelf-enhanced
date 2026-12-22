@@ -3,7 +3,7 @@
 import time
 from types import SimpleNamespace
 
-from custom_components.audiobookshelf.audiobook_shelf_data_update_coordinator import (
+from custom_components.audiobookshelf_enhanced.audiobook_shelf_data_update_coordinator import (  # noqa: E501
     AuthSessionsResponse,
     LibraryStats,
     OpenSessionsResponse,

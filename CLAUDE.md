@@ -5,8 +5,9 @@ the aim is that the next server release can be handled the same way without redi
 the same traps.
 
 This is a Home Assistant custom integration. It polls an Audiobookshelf server with a
-single static admin credential and exposes counts as sensors. It is read-mostly: the only
-write is the `remove_my_progress` service.
+single static admin credential and exposes counts, open playback sessions, and per-author
+and per-series book catalog sensors. It is read-mostly: the only write is the
+`remove_my_progress` service.
 
 ## Checking the integration against a new Audiobookshelf release
 
@@ -25,8 +26,8 @@ Then read the actual hunks for anything that did change, at
 
 ### Endpoints this integration depends on
 
-Check each of these on every server release. The first six back sensors; the rest back
-the `remove_my_progress` service.
+Check each of these on every server release. The first group backs sensors and catalog
+data; the rest back the `remove_my_progress` service.
 
 | Endpoint | Used for | Notes |
 | --- | --- | --- |
@@ -36,7 +37,8 @@ the `remove_my_progress` service.
 | `GET /api/sessions/open` | open + recent sessions | admin only, **404** (not 403) otherwise |
 | `GET /api/libraries/{id}/stats` | per-library sensors | |
 | `GET /api/me/sessions` | `count_auth_sessions` | added in 2.36.0; 404s on older servers |
-| `GET /api/libraries/{id}/items` | service | paginated |
+| `GET /api/libraries/{id}/items` | author/series catalog + service | catalog asks for `minified=1` with no `limit` once per book library per poll; the service paginates |
+| `GET /api/me` | listening progress for catalog books | one request per poll; do not use `/api/me/progress/{id}` per book |
 | `GET`/`DELETE /api/me/progress/...` | service | |
 
 `POST /api/authorize` is not in the table because the library calls it, not this integration —
@@ -137,6 +139,20 @@ That list is also what makes new libraries appear without a reload — the platf
 coordinator listener that adds sensors for library ids it has not seen. It has to stay
 idempotent, because it runs on every poll.
 
+### Catalog and cover cache
+
+Author and series sensors read the minified items endpoint once per book library per poll,
+not once per book. Progress comes from one `/api/me` response. Everything the platform needs
+for platform setup is already in `coordinator.data`; the listener in `sensor.py` adds author
+and series entities as new names appear and leaves removed ones unavailable.
+
+Covers are cached under `<config>/www/images/abs_covers` with the filename
+`md5(coverPath)` plus the original extension. The cache scans existing files once per
+coordinator instance, downloads only files that are missing, and reuses them across restarts.
+That naming deliberately matches the original Enhanced fork so its cache can be reused.
+Files are not pruned; remove an old file to force that cover to be downloaded again. The
+`/local/...` URLs in sensor attributes depend on Home Assistant serving the `www` directory.
+
 ## Verifying a change
 
 All four must be clean. `uvx` avoids touching the system Python:
@@ -150,7 +166,7 @@ uvx ruff@0.16.0 format --check .
 ```
 
 ```bash
-uvx --python 3.12 --prerelease=allow --with homeassistant==2025.1.4 --with aioaudiobookshelf==0.1.24 --with voluptuous --with pytest mypy@2.3.0 --config-file mypy.ini custom_components/audiobookshelf/ tests/
+uvx --python 3.12 --prerelease=allow --with homeassistant==2025.1.4 --with aioaudiobookshelf==0.1.24 --with voluptuous --with pytest mypy@2.3.0 --config-file mypy.ini custom_components/audiobookshelf_enhanced/ tests/
 ```
 
 ```bash
@@ -230,16 +246,16 @@ These cost real time. All were hit in practice.
 
 ## Dependencies
 
-`requirements.txt` is **CI and development only**. HACS ships `custom_components/audiobookshelf/`,
+`requirements.txt` is **CI and development only**. HACS ships `custom_components/audiobookshelf_enhanced/`,
 and `manifest.json` declares the only runtime requirement (`aioaudiobookshelf`).
 
 This matters for triaging Dependabot: advisories against `homeassistant` in `requirements.txt`
 affect the Actions runner, not any user of the integration, and should be weighted accordingly.
 
 `manifest.json` bounds `aioaudiobookshelf` to `>=0.1.24,<0.2` rather than leaving it open. The
-coordinator reaches into `client._get()` in six places because the library exposes no public
-accessor for these endpoints, and `_get`'s 404 behaviour has already changed once between
-versions. Unbounded, a single upstream release would break every install at once with no code
+coordinator reaches into `client._get()` in several places because the library exposes no
+public accessor for these endpoints, and `_get`'s 404 behaviour has already changed once
+between versions. Unbounded, a single upstream release would break every install at once with no code
 change here. The cost is that a new minor has to be adopted deliberately: bump the bound and
 the `requirements.txt` pin together, and re-read the exception trap section above.
 
@@ -250,8 +266,8 @@ users never run.
 
 Bump the version in **both** places — they are separate values and used to drift silently:
 
-- `custom_components/audiobookshelf/const.py` -> `VERSION = "vX.Y.Z"` (with `v`)
-- `custom_components/audiobookshelf/manifest.json` -> `"version": "X.Y.Z"` (without `v`)
+- `custom_components/audiobookshelf_enhanced/const.py` -> `VERSION = "vX.Y.Z"` (with `v`)
+- `custom_components/audiobookshelf_enhanced/manifest.json` -> `"version": "X.Y.Z"` (without `v`)
 
 `release.yml` now checks both against the tag and fails the release if either disagrees, so
 the drift is caught rather than shipped. `VERSION` has no remaining consumer in the code — it
@@ -264,7 +280,7 @@ Releases are cut from `main` after merge. Publishing a GitHub release triggers
 `.github/workflows/release.yml`, which zips the component and attaches it to the release.
 
 **That asset is not what HACS installs.** `hacs.json` does not set `zip_release`, so HACS
-downloads the individual files under `custom_components/audiobookshelf/` at the tag and ignores
+downloads the individual files under `custom_components/audiobookshelf_enhanced/` at the tag and ignores
 the archive entirely. The archive exists for the manual-install path in the README. Opting in
 to `zip_release` would mean giving the asset a stable filename, which the current
 `Audiobookshelf_$TAG.zip` is not.
@@ -278,6 +294,12 @@ Anything that changes the shape of a unique ID from now on needs a matching bump
 in `async_migrate_entry`. The v1 migration is a pure prefix swap that keeps the rest of the key
 byte for byte, which is deliberate — it is far easier to verify than a reformat, and the
 trailing `_None_None` segments are invisible to users.
+
+This Enhanced fork deliberately keeps `DOMAIN = "audiobookshelf-enhanced"` and the
+`custom_components/audiobookshelf_enhanced` directory so the old fork's config entry is
+found in place. The v1→v2 migration is what re-keys that fork's URL-based entity unique IDs.
+New catalog entities use `entry_id_author_<slug>` and `entry_id_series_<slug>`, matching the
+migrated old keys so they are adopted instead of recreated.
 
 ### Verifying a migration against a real instance
 

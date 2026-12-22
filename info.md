@@ -16,6 +16,7 @@
 | `sensor.audiobookshelf_users`           | `sensor` | Number of users on the server                          |
 | `sensor.audiobookshelf_users_online`    | `sensor` | Number of online users on the server                   |
 | `sensor.audiobookshelf_auth_sessions`   | `sensor` | Number of active authentication sessions for the configured user (requires Audiobookshelf v2.36.0+, otherwise `unknown`) |
+| `sensor.audiobookshelf_current_sessions` | `sensor` | Number of open playback sessions; the full list is in the `active_sessions` attribute |
 
 ## It also adds the following library specific sensors (for each library that it finds during setup):
 | Entity                                       | Type     | Description                                        |
@@ -27,6 +28,43 @@
 `recent sessions` counts open sessions the server updated in the last two minutes, which is as close to "currently playing" as the API allows — Audiobookshelf reports no playing or paused flag. It compares your Home Assistant clock against timestamps from the Audiobookshelf server, so if the two drift more than two minutes apart it can read zero while people are listening. Keep both on NTP.
 
 A library created on the server gets its sensors automatically, at the next update. A library removed from the server leaves its sensors behind as `unavailable`; delete them from the entity registry if you want them gone.
+
+## Current sessions
+
+`sensor.audiobookshelf_current_sessions` reports the number of open playback
+sessions and carries the sessions themselves in the `active_sessions`
+attribute. Each entry contains the username, title, author, narrator, series,
+`cover_url`, current and total time, progress, device and `last_update`. These
+are the same names the original Enhanced fork used, so its Lovelace templates
+can be reused.
+
+## Author and series sensors
+
+For every book library the integration creates one sensor per author and one
+per series, for example `sensor.audiobookshelf_author_frank_herbert` and
+`sensor.audiobookshelf_series_dune`. The state is the number of books; the
+`books` attribute contains title, author, narrator, series, `cover_url`,
+`duration_minutes`, `progress_minutes` and `book_id`. Author sensors also expose
+`author_name`, and series sensors expose `series_name`. `progress_minutes` is
+the listening progress of the account the API key belongs to.
+
+Sensors are added automatically when a new author or series appears. If a
+group disappears from the server its entity becomes `unavailable` rather than
+being deleted. Podcast libraries are skipped. Audiobookshelf's minified item
+API joins author and series names with commas; a name that itself contains a
+comma cannot be distinguished from multiple names.
+
+## Cover cache
+
+The `cover_url` attributes point at
+`/local/images/abs_covers/<hash>.<extension>`. The integration downloads each
+cover once into `<config>/www/images/abs_covers` and reuses the file on later
+polls and after restarts; only covers that do not exist yet are fetched. This
+is also the filename scheme the original Enhanced fork used, so its existing
+cache is reused. Covers are not removed automatically. Delete a file to force
+it to be downloaded again, for example after replacing a cover whose path did
+not change. `/local/...` is served from the `www` directory in your Home
+Assistant configuration directory.
 
 ## Optional: update notifications
 
@@ -71,7 +109,7 @@ It walks every item in every library, so it can take a while on a large server. 
 
 1. Using the tool of choice open the directory (folder) for your Home Assistant configuration (where you find `configuration.yaml`)
 2. If you do not have a `custom_components` directory (folder) there, you need to create it
-3. Download the `Audiobookshelf_vX.X.X.zip` file from the [latest release](https://github.com/wolffshots/hass-audiobookshelf/releases/latest)
+3. Download the `Audiobookshelf_vX.X.X.zip` file from the [latest release](https://github.com/anryru/hass-audiobookshelf-enhanced/releases/latest)
 4. Unzip the folder and place it into `custom_components`
 5. Restart Home Assistant
 6. In the Home Assistant UI go to "Configuration" -> "Integrations" click "+" and search for "Audiobookshelf"
@@ -119,13 +157,13 @@ Code template was mainly taken from [@Ludeeus](https://github.com/ludeeus)'s [in
 [integration_blueprint]: https://github.com/custom-components/integration_blueprint
 [buymecoffee]: https://www.buymeacoffee.com/wolffshots
 [buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
-[commits-shield]: https://img.shields.io/github/commit-activity/y/wolffshots/hass-audiobookshelf.svg?style=for-the-badge
-[commits]: https://github.com/wolffshots/hass-audiobookshelf/commits/main
+[commits-shield]: https://img.shields.io/github/commit-activity/y/anryru/hass-audiobookshelf-enhanced.svg?style=for-the-badge
+[commits]: https://github.com/anryru/hass-audiobookshelf-enhanced/commits/main
 [hacs]: https://hacs.xyz
 [hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
-[license]: https://github.com/wolffshots/hass-audiobookshelf/blob/main/LICENSE
-[license-shield]: https://img.shields.io/github/license/wolffshots/hass-audiobookshelf.svg?style=for-the-badge
-[maintenance-shield]: https://img.shields.io/badge/maintainer-%40wolffshots-blue.svg?style=for-the-badge
-[releases-shield]: https://img.shields.io/github/release/wolffshots/hass-audiobookshelf.svg?style=for-the-badge
-[releases]: https://github.com/wolffshots/hass-audiobookshelf/releases
-[user_profile]: https://github.com/wolffshots
+[license]: https://github.com/anryru/hass-audiobookshelf-enhanced/blob/main/LICENSE
+[license-shield]: https://img.shields.io/github/license/anryru/hass-audiobookshelf-enhanced.svg?style=for-the-badge
+[maintenance-shield]: https://img.shields.io/badge/maintainer-%40anryru-blue.svg?style=for-the-badge
+[releases-shield]: https://img.shields.io/github/release/anryru/hass-audiobookshelf-enhanced.svg?style=for-the-badge
+[releases]: https://github.com/anryru/hass-audiobookshelf-enhanced/releases
+[user_profile]: https://github.com/anryru

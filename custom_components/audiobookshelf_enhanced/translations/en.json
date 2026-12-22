@@ -2,7 +2,7 @@
     "config": {
         "step": {
             "user": {
-                "title": "Audiobookshelf",
+                "title": "Audiobookshelf Enhanced",
                 "data": {
                     "url": "API URL (starting with http:// or https://)",
                     "api_key": "API Key",
@@ -10,14 +10,14 @@
                 }
             },
             "reauth_confirm": {
-                "title": "Reauthenticate Audiobookshelf",
+                "title": "Reauthenticate Audiobookshelf Enhanced",
                 "description": "The Audiobookshelf API key is no longer valid. Enter a new API key to reconnect.",
                 "data": {
                     "api_key": "API Key"
                 }
             },
             "reconfigure": {
-                "title": "Reconfigure Audiobookshelf",
+                "title": "Reconfigure Audiobookshelf Enhanced",
                 "description": "Point the integration at a different address, or replace the API key. Your sensors and their history are kept.",
                 "data": {
                     "url": "API URL (starting with http:// or https://)",
@@ -73,6 +73,15 @@
             },
             "count_libraries": {
                 "name": "Libraries"
+            },
+            "current_sessions": {
+                "name": "Current sessions"
+            },
+            "author_books": {
+                "name": "Author: {author}"
+            },
+            "series_books": {
+                "name": "Series: {series}"
             },
             "library_size": {
                 "name": "{library} size"

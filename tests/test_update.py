@@ -9,12 +9,12 @@ import pytest
 from aiohttp import ClientError
 from homeassistant.const import CONF_SCAN_INTERVAL
 
-from custom_components.audiobookshelf import update as update_module
-from custom_components.audiobookshelf.const import (
+from custom_components.audiobookshelf_enhanced import update as update_module
+from custom_components.audiobookshelf_enhanced.const import (
     CONF_CHECK_FOR_UPDATES,
     check_for_updates_for,
 )
-from custom_components.audiobookshelf.update import (
+from custom_components.audiobookshelf_enhanced.update import (
     AudiobookshelfUpdate,
     async_setup_entry,
 )

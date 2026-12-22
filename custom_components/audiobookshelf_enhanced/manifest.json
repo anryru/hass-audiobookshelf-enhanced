@@ -1,15 +1,15 @@
 {
-  "domain": "audiobookshelf",
-  "name": "Audiobookshelf",
+  "domain": "audiobookshelf-enhanced",
+  "name": "Audiobookshelf Enhanced",
   "codeowners": [
-    "@wolffshots"
+    "@anryru"
   ],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/wolffshots/hass-audiobookshelf",
+  "documentation": "https://github.com/anryru/hass-audiobookshelf-enhanced",
   "integration_type": "service",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/wolffshots/hass-audiobookshelf/issues",
+  "issue_tracker": "https://github.com/anryru/hass-audiobookshelf-enhanced/issues",
   "loggers": [
     "aioaudiobookshelf"
   ],
@@ -17,5 +17,5 @@
     "aioaudiobookshelf>=0.1.24,<0.2"
   ],
   "single_config_entry": true,
-  "version": "0.5.0"
+  "version": "0.6.0"
 }
